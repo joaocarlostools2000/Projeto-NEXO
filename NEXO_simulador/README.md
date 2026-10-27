@@ -1,0 +1,240 @@
+# NEXO — Ponto de Conexão · Simulador web (protótipo acadêmico)
+
+Aplicação web em Python que roda o backend matemático do NEXO sobre a base oficial
+(**40 contas, 160 transações**) e mostra o resultado no navegador: dashboard, grafo,
+matrizes, comunidades, ranking e um **simulador de novas transações** que recalcula tudo.
+
+## Instalação em 1 clique (computador sem Python)
+
+| Sistema | O que fazer |
+|---|---|
+| **Windows** | Extraia o zip e dê dois cliques em **`INSTALAR_WINDOWS.bat`** |
+| **Linux Mint / Ubuntu** | No terminal, dentro da pasta: `bash instalar_linux.sh` |
+| **macOS** | No Terminal, dentro da pasta: `bash instalar_mac.sh` |
+
+O instalador baixa e instala o Python 3.12 só para o seu usuário, sem precisar de
+administrador no Windows. Depois ele cria o ambiente, instala as bibliotecas, pede os dados
+do administrador (só no primeiro uso) e abre o NEXO no navegador. Da segunda vez em diante,
+use `iniciar.bat` ou `iniciar.sh`.
+
+## Como rodar
+
+**Primeira vez — 2 passos de configuração:**
+
+1. **E-mail (recuperação de senha):** copie `config.exemplo.ini` para `config.ini` e preencha a seção `[smtp]`.
+   Para Gmail use uma *senha de app* (https://myaccount.google.com/apppasswords). Teste com
+   `python envio_email.py seu@email.com`.
+2. **Administrador inicial:** `python criar_admin.py` (pede CPF/CNPJ, nome, e-mail e senha).
+
+**Atalho:** dê dois cliques em `iniciar.bat` (Windows) ou execute `./iniciar.sh` (Linux/Mac).
+Depois abra **http://127.0.0.1:5000**.
+
+**Manual:**
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate    Linux/Mac: source .venv/bin/activate
+python -m pip install -r requirements.txt
+python app.py          # simulador web → http://127.0.0.1:5000
+python testar.py       # testes do backend e da API
+python testar_login.py # testes de login, cadastro, recuperação e cargos
+python main.py         # (opcional) só gera saida/resultados_nexo.json
+```
+
+No Linux Mint o comando pode ser `python3`. Para parar o servidor: `Ctrl+C`.
+
+## Estrutura
+
+```
+NEXO/
+├── app.py                 Servidor Flask: site, login + API JSON (simulador)
+├── auth.py                Usuários, CPF/CNPJ, senhas, cargos, tokens e auditoria
+├── db.py                  Conexão: MySQL/Aiven (SSL) ou SQLite local; esquemas das tabelas
+├── migrar_mysql.py        Cria o banco no MySQL e exporta contas, transações e usuários
+├── testar_mysql.py        Teste de integração no MySQL (banco temporário)
+├── envio_email.py         Envio SMTP do e-mail de recuperação
+├── criar_admin.py         Cria/promove o administrador
+├── config.exemplo.ini     Modelo de configuração (copiar para config.ini)
+├── testar_login.py        Testes do login e permissões
+├── main.py                Backend matemático (grafos, matrizes, Louvain, espectral, score)
+├── exportar_excel.py      Exporta o Excel para dados/*.csv
+├── testar.py              Testes do backend e da API
+├── dados/
+│   ├── NEXO_Base_Transacoes.xlsx   base original (não é alterada)
+│   ├── contas.csv                  40 contas
+│   └── transacoes.csv              160 transações
+│   └── nexo.db                     usuários (criado automaticamente)
+├── templates/index.html   Estrutura das telas (mesma do protótipo)
+├── templates/login.html   Login, cadastro, esqueci a senha, redefinir
+├── static/style.css       Visual do protótipo
+├── static/app.js          Telas, grafo, gráficos e navegação (consome a API)
+└── prototipo_original.html  Protótipo estático, mantido como referência
+```
+
+Se a planilha mudar: `python exportar_excel.py` regenera os CSVs.
+
+## Navegação
+
+| Tela | O que mostra |
+|---|---|
+| Dashboard | KPIs reais, volume diário, distribuição por status, top contas |
+| Transações | 160 transações com busca, filtros, paginação e detalhe |
+| Rede de transações | Grafo dirigido interativo (arrastar, zoom, cor por status/comunidade), padrões, comunidades Louvain, matrizes 40×40 (A, W, D, L, simétricas) e autovalores |
+| Contas em análise | Ranking pelo Score com filtros |
+| Detalhe da conta | Métricas, **composição do score**, entradas/saídas, volume semanal |
+| Simulador | Inserir transação → backend recalcula → tabela de impacto (score, ranking, comunidade, status) |
+| Relatórios | Relatório de rede, top contas, memorial de parâmetros, validação matemática, exportar JSON |
+| Arquitetura / Configurações | Fluxo do sistema, limiares, pesos, tema |
+
+O filtro de período (7/15/30 dias/base completa) **recalcula as métricas no backend**
+apenas com as transações do período, contado a partir da data mais recente da base.
+
+## Banco de dados MySQL no Aiven
+
+### 1. Pegar os dados de conexão no Aiven
+No [console.aiven.io](https://console.aiven.io), abra o serviço MySQL (status **Running**) e, na aba
+**Overview → Connection information**, copie: **Host**, **Port**, **User** (`avnadmin`) e **Password**.
+No mesmo quadro, clique em **CA certificate → Download** e salve o arquivo como **`dados/ca.pem`**.
+
+### 2. Preencher o `config.ini`
+**Jeito fácil:** rode `python configurar.py` e responda as perguntas. Ele cria o `config.ini`,
+copia o `ca.pem` para `dados/`, testa a conexão e oferece rodar a migração. Ou, à mão:
+```ini
+[mysql]
+host = mysql-nexo-seuprojeto.l.aivencloud.com
+porta = 12345            ; o "Port" do Aiven, não é 3306
+usuario = avnadmin
+senha = (a senha do Aiven)
+banco = nexo             ; será criado pelo script
+ssl_ca = dados/ca.pem
+```
+
+### 3. Criar o banco e exportar os dados
+```bash
+python migrar_mysql.py
+```
+O script conecta com SSL, cria o banco `nexo` e as tabelas, envia as **40 contas e 160 transações**
+(validadas pelo `main.py`), copia os usuários do SQLite local (as senhas continuam com hash) e confere
+contagens e volume. Pode ser executado de novo sem duplicar. Use `--recriar` para recarregar do zero.
+
+### 4. Usar
+`python app.py` (ou `iniciar.bat`/`iniciar.sh`). Com o `[mysql]` preenchido, **tudo** vem do Aiven:
+dados de análise, login, cadastro, recuperação de senha, cargos e auditoria. O grupo inteiro passa a
+compartilhar os mesmos usuários. Cada pessoa só precisa do mesmo `config.ini` e do `ca.pem`, enviados
+por um canal privado e **nunca pelo GitHub**.
+
+| Tabela | Conteúdo |
+|---|---|
+| `contas` | id_conta (PK), tipo_titular, data_abertura (tipos da aba Dicionario_Dados) |
+| `transacoes` | id_transacao (PK), conta_origem/destino (FK → contas), valor DECIMAL(12,2), data, hora, tipo |
+| `usuarios` | CPF/CNPJ (único), nome, e-mail (único), hash da senha, cargo, bloqueio, último login |
+| `tokens_recuperacao` | hash SHA-256 do link de recuperação, validade, uso único |
+| `auditoria` | eventos de acesso (login, falhas, cadastro, recuperação, mudanças de cargo) |
+
+**Testes:** `python testar_mysql.py` cria um banco temporário `nexo_teste` no Aiven, testa tudo e o
+apaga. Os testes `testar.py` e `testar_login.py` sempre usam o modo local e nunca tocam no banco real.
+
+**Observações:**
+- Sem a seção `[mysql]` (com o `host` vazio), o sistema volta ao modo local (CSV + SQLite).
+- Transações do **simulador** continuam só na memória do servidor e não são gravadas no MySQL, para
+  não alterar a base oficial do grupo.
+- Alterações feitas direto no MySQL (ex.: pelo DBeaver) aparecem após reiniciar o `app.py`.
+- O plano gratuito do Aiven desliga o serviço quando fica parado; se der "servidor inacessível",
+  confira no console se ele está **Running**.
+
+## Login e permissões
+
+**Fluxo:** o usuário informa o CPF ou CNPJ (com máscara e validação dos dígitos verificadores).
+O sistema consulta o banco: se houver cadastro, pede a senha; se não houver, abre o cadastro
+(nome, e-mail, senha e confirmação). Novos cadastros entram como **Visualizador**.
+
+**Esqueci minha senha:** envia ao e-mail cadastrado um link válido por 30 minutos e de uso único.
+Um novo pedido invalida o anterior, e só é permitido 1 pedido por minuto.
+
+| Permissão | Administrador | Analista | Auditor | Visualizador |
+|---|:-:|:-:|:-:|:-:|
+| Dashboard, transações, rede, contas | ✓ | ✓ | ✓ | ✓ |
+| Relatórios e exportar JSON | ✓ | ✓ | ✓ | — |
+| Simulador | ✓ | ✓ | — | — |
+| Configurações | ✓ | ✓ | — | — |
+| Auditoria de acessos | ✓ | — | ✓ | — |
+| Usuários e cargos | ✓ | — | — | — |
+
+As permissões são verificadas **no servidor** em cada pedido; a interface apenas esconde o que
+o cargo não pode usar. Mudanças de cargo ou desativação valem imediatamente.
+
+**Segurança aplicada:** senhas com hash (scrypt via Werkzeug, nunca em texto puro); bloqueio
+de 15 min após 5 senhas erradas; token de recuperação guardado só como hash SHA-256; sessão
+de 8 h em cookie HttpOnly/SameSite; cabeçalho anti-CSRF nos pedidos que alteram dados;
+o sistema não permite ficar sem administrador ativo; trilha de auditoria de todos os acessos.
+
+**Limitação conhecida (pedida no fluxo):** a tela de login informa se o CPF/CNPJ tem cadastro,
+o que permite descobrir quem é usuário. Em produção, o recomendado é pedir documento e senha
+juntos e responder sempre "usuário ou senha inválidos". Também é necessário HTTPS.
+
+## API
+
+| Método | Rota | Uso |
+|---|---|---|
+| POST | `/auth/verificar`, `/auth/entrar`, `/auth/cadastrar`, `/auth/sair` | Login e cadastro |
+| POST | `/auth/esqueci`, `/auth/redefinir` | Recuperação de senha por e-mail |
+| GET/PATCH | `/api/usuarios`, `/api/usuarios/<id>` | Gestão de cargos (Administrador) |
+| GET | `/api/auditoria` | Trilha de auditoria (Administrador, Auditor) |
+| GET | `/api/resultados?dias=N` | Todos os resultados (`dias=0` = base completa) |
+| POST | `/api/transacoes` | Simula transação `{de, para, valor, data, hora, tipo}`; devolve o impacto |
+| DELETE | `/api/transacoes/<id>` | Desfaz uma transação simulada (a base original é protegida) |
+| POST | `/api/simulacao/restaurar` | Remove todas as simuladas |
+| GET | `/api/exportar?dias=N` | Baixa o JSON completo |
+
+Transações simuladas recebem IDs `S0001`, `S0002`…, passam pela mesma validação do
+backend e ficam **apenas em memória**: os CSVs e o Excel nunca são alterados, e reiniciar
+o servidor volta à base original.
+
+## Ajustes feitos no backend (`main.py`)
+
+- `gerar_resultados()` foi dividida em `validar_dados()` + `calcular()`, que funcionam em memória (necessário para o simulador). `python main.py` continua gerando o mesmo JSON.
+- Validação de **hora** e bloqueio de origem = destino (antes não eram verificados).
+- IDs de conta passam a ser normalizados (`strip`) de forma consistente entre validação e grafo.
+- `calcular()` não altera mais as listas recebidas (antes removia `centavos` das transações originais).
+- Modularidade protegida contra rede sem arestas (períodos curtos).
+
+A matemática não mudou: `testar.py` confirma os mesmos valores (C025 etc.).
+
+## Score e limites: NÃO definitivos
+
+Pesos de teste do guia matemático: degree 0,15; betweenness 0,25; closeness 0,10;
+flow 0,25; imbalance 0,25, com normalização **min-max** entre as contas (0–100).
+Limiares 45 (**Em análise**) e 70 (**Alta relevância**) são provisórios; em
+Configurações é possível testá-los na interface.
+
+Como o score é min-max, uma transação simulada grande pode **reduzir** o score de outras
+contas (o máximo da rede muda e todas são reescaladas). O simulador mostra isso.
+
+## Observações
+
+- Louvain encontra **9 comunidades** (modularidade ≈ 0,771); a rede tem **3 componentes conexas**, por isso λ₂ = 0. A conta **C040 não tem transações** na base.
+- O status de cada transação herda a maior classificação das duas contas; não indica irregularidade.
+- **Não confundir relevância estrutural com detecção de fraude.**
+- Para MySQL no futuro: substituir `carregar_dados()` por uma consulta equivalente.
+
+## Não roda em outro computador? (trabalho em grupo)
+
+Rode primeiro: **`python diagnostico.py`**. Ele aponta o problema e a correção.
+
+| Sintoma | Causa | Solução |
+|---|---|---|
+| Erro estranho no `.venv`, "No Python at ...", "cannot execute" | A pasta `.venv` foi copiada de outro PC (pen drive, OneDrive, zip). Ela só funciona na máquina onde foi criada | Apague `.venv`. O `iniciar.bat`/`iniciar.sh` agora detecta e recria sozinho |
+| `'python' não é reconhecido` ou abre a Microsoft Store | Python não instalado ou fora do PATH | Instale o Python 3.10+ marcando **"Add python.exe to PATH"** |
+| `ensurepip is not available` (Linux Mint) | Falta o pacote de venv | `sudo apt install python3-venv python3-pip` |
+| `No module named flask/networkx` | Bibliotecas não instaladas neste PC | `python -m pip install -r requirements.txt` |
+| `pip` falha / timeout | Sem internet ou proxy da rede | Instale em outra rede ou configure o proxy |
+| "CPF/CNPJ não cadastrado" com usuário criado na faculdade | O banco `dados/nexo.db` é **local** de cada computador e não vai para o GitHub | `python criar_admin.py` em cada PC (ou copie o `nexo.db`) |
+| "Esqueci minha senha" dá erro de e-mail | `config.ini` não é compartilhado (contém senha) | Copie `config.exemplo.ini` para `config.ini` e preencha |
+| `Address already in use` / porta 5000 | Outro NEXO aberto, ou o AirPlay no macOS | O app agora usa a próxima porta livre e mostra o endereço |
+| Página em branco ou sem estilo | Abriu `templates/index.html` direto no navegador | Sempre rode `python app.py` e acesse pelo endereço `http://127.0.0.1:...` |
+| Tela antiga depois de atualizar o código | Cache do navegador | `Ctrl+F5` |
+| `app.py não encontrado` ao clicar no .bat | Rodou de dentro do zip | Extraia o zip inteiro antes |
+| Erro ao ler a base de dados | CSV aberto e salvo no Excel (muda separador/formato) | `python exportar_excel.py` regenera os CSVs |
+
+**O que cada pessoa do grupo tem localmente (não vai no GitHub/zip):** `.venv/`, `config.ini`,
+`dados/ca.pem`, `dados/nexo.db` e `dados/.chave_secreta`. Todo o resto é compartilhado.

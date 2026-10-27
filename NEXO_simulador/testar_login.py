@@ -1,0 +1,136 @@
+"""Testes do login, cadastro, recuperação de senha e permissões.
+
+Executar: python testar_login.py
+Usa um banco temporário (não toca em dados/nexo.db) e captura o e-mail
+em vez de enviá-lo pelo SMTP.
+"""
+import re
+import tempfile
+from pathlib import Path
+
+import os
+os.environ['NEXO_BANCO'] = 'local'   # testes usam CSV + SQLite temporário
+import db
+
+db.SQLITE = Path(tempfile.mkdtemp()) / "teste.db"
+import auth
+import app as servidor  # noqa: E402  (importa depois de trocar o banco)
+import envio_email      # noqa: E402
+
+auth.iniciar_banco()
+H = {"X-Requested-With": "NEXO"}
+enviados = []
+envio_email.enviar = lambda destino, assunto, texto, html=None: enviados.append((destino, texto))
+
+
+def gerar_cpf(base):
+    d = [int(x) for x in base]
+    for _ in range(2):
+        r = sum(v * p for v, p in zip(d, range(len(d) + 1, 1, -1))) % 11
+        d.append(0 if r < 2 else 11 - r)
+    return "".join(map(str, d))
+
+
+CPF_ADMIN, CPF_ANA, CPF_VIS = gerar_cpf("529982247"), gerar_cpf("111444777"), gerar_cpf("123456789")
+CNPJ = "11222333000181"
+
+# ---- validação de documentos
+assert auth.cpf_valido("52998224725") and not auth.cpf_valido("52998224724")
+assert auth.cnpj_valido(CNPJ) and not auth.cnpj_valido("11222333000180")
+assert not auth.cpf_valido("11111111111")
+
+admin = auth.cadastrar(CPF_ADMIN, "Admin Teste", "admin@nexo.test", "Senha123", "Senha123", cargo="administrador")
+
+
+def cliente():
+    return servidor.app.test_client()
+
+
+# ---- página protegida sem login → redireciona para /login
+c = cliente()
+assert c.get("/").status_code == 302 and "/login" in c.get("/").headers["Location"]
+assert c.get("/api/resultados").status_code == 401
+
+# ---- sem cabeçalho anti-CSRF o POST é recusado
+assert c.post("/auth/verificar", json={"documento": CPF_ANA}).status_code == 400
+
+# ---- 1. CPF/CNPJ inválido e não cadastrado
+assert c.post("/auth/verificar", json={"documento": "123"}, headers=H).status_code == 400
+r = c.post("/auth/verificar", json={"documento": CNPJ}, headers=H).get_json()
+assert r == {"cadastrado": False, "tipo": "CNPJ", "documento": "11.222.333/0001-81"}
+
+# ---- 2. cadastro (sempre Visualizador) com validações
+ruim = c.post("/auth/cadastrar", headers=H, json={"documento": CNPJ, "nome": "Empresa X", "email": "x@x.com",
+                                                  "senha": "curta", "confirmacao": "curta"})
+assert ruim.status_code == 400 and "8 caracteres" in ruim.get_json()["erro"]
+r = c.post("/auth/cadastrar", headers=H, json={"documento": "11.222.333/0001-81", "nome": "Empresa X Ltda",
+                                               "email": "contato@empresa.test", "senha": "Empresa2026",
+                                               "confirmacao": "Empresa2026", "cargo": "administrador"})
+assert r.status_code == 201 and r.get_json()["usuario"]["cargo"] == "visualizador"  # cargo do pedido é ignorado
+assert c.get("/").status_code == 200                                                  # já entra logado
+dup = c.post("/auth/cadastrar", headers=H, json={"documento": CNPJ, "nome": "Outra", "email": "o@o.com",
+                                                 "senha": "Senha123", "confirmacao": "Senha123"})
+assert dup.status_code == 400 and "Já existe" in dup.get_json()["erro"]
+
+# ---- 3. permissões do Visualizador
+assert c.get("/api/resultados").status_code == 200
+assert c.get("/api/exportar").status_code == 403
+assert c.post("/api/transacoes", headers=H, json={}).status_code == 403
+assert c.get("/api/usuarios").status_code == 403
+assert c.post("/auth/sair", headers=H).status_code == 200
+assert c.get("/api/resultados").status_code == 401
+
+# ---- 4. login: senha errada, bloqueio após 5 tentativas
+auth.cadastrar(CPF_VIS, "Visu Bloqueio", "vis@nexo.test", "Senha123", "Senha123")
+for i in range(4):
+    r = c.post("/auth/entrar", headers=H, json={"documento": CPF_VIS, "senha": "errada1"})
+    assert r.status_code == 401 and f"Restam {4 - i}" in r.get_json()["erro"]
+r = c.post("/auth/entrar", headers=H, json={"documento": CPF_VIS, "senha": "errada1"})
+assert "bloqueado" in r.get_json()["erro"]
+r = c.post("/auth/entrar", headers=H, json={"documento": CPF_VIS, "senha": "Senha123"})
+assert r.status_code == 401 and "bloqueado" in r.get_json()["erro"]  # mesmo com a senha certa
+
+# ---- 5. esqueci minha senha → e-mail → redefinir (também desbloqueia)
+r = c.post("/auth/esqueci", headers=H, json={"documento": CPF_VIS})
+assert r.status_code == 200 and r.get_json()["email"] == "vi*@nexo.test"
+destino, texto = enviados[-1]
+token = re.search(r"token=([\w-]+)", texto).group(1)
+assert destino == "vis@nexo.test"
+assert c.post("/auth/esqueci", headers=H, json={"documento": CPF_VIS}).status_code == 429  # 1 por minuto
+assert c.get(f"/auth/token?token={token}").get_json()["nome"] == "Visu Bloqueio"
+assert c.post("/auth/redefinir", headers=H, json={"token": token, "senha": "NovaSenha9",
+                                                  "confirmacao": "Outra999"}).status_code == 400
+assert c.post("/auth/redefinir", headers=H, json={"token": token, "senha": "NovaSenha9",
+                                                  "confirmacao": "NovaSenha9"}).status_code == 200
+assert c.post("/auth/redefinir", headers=H, json={"token": token, "senha": "NovaSenha9",
+                                                  "confirmacao": "NovaSenha9"}).status_code == 400  # uso único
+assert c.post("/auth/entrar", headers=H, json={"documento": CPF_VIS, "senha": "NovaSenha9"}).status_code == 200
+assert c.post("/auth/esqueci", headers=H, json={"documento": CNPJ[:-2] + "00"}).status_code == 400
+c.post("/auth/sair", headers=H)
+
+# ---- 6. administrador: promove a Analista, que passa a simular; desativa e o acesso cai na hora
+adm = cliente()
+assert adm.post("/auth/entrar", headers=H, json={"documento": CPF_ADMIN, "senha": "Senha123"}).status_code == 200
+ana = auth.cadastrar(CPF_ANA, "Ana Analista", "ana@nexo.test", "Senha123", "Senha123")
+u = cliente()
+u.post("/auth/entrar", headers=H, json={"documento": CPF_ANA, "senha": "Senha123"})
+assert u.post("/api/simulacao/restaurar", headers=H).status_code == 403
+assert adm.patch(f"/api/usuarios/{ana['id']}", headers=H, json={"cargo": "analista"}).status_code == 200
+assert u.post("/api/simulacao/restaurar", headers=H).status_code == 200      # vale sem novo login
+assert u.get("/api/auditoria").status_code == 403
+assert adm.patch(f"/api/usuarios/{ana['id']}", headers=H, json={"cargo": "auditor"}).status_code == 200
+assert u.get("/api/auditoria").status_code == 200 and u.get("/api/exportar").status_code == 200
+assert u.post("/api/simulacao/restaurar", headers=H).status_code == 403
+assert adm.patch(f"/api/usuarios/{ana['id']}", headers=H, json={"ativo": False}).status_code == 200
+assert u.get("/api/resultados").status_code == 401
+assert adm.patch(f"/api/usuarios/{admin['id']}", headers=H, json={"cargo": "analista"}).status_code == 400
+assert adm.get("/api/usuarios").status_code == 200
+eventos = {e["evento"] for e in adm.get("/api/auditoria").get_json()["eventos"]}
+assert {"login", "login_falhou", "cadastro", "recuperacao_solicitada", "senha_redefinida",
+        "usuario_alterado", "acesso_negado"} <= eventos
+
+# ---- senha nunca fica em texto puro no banco
+with auth.conectar() as con:
+    assert all(not l["senha_hash"].startswith("Senha") for l in con.execute("SELECT senha_hash FROM usuarios").fetchall())
+
+print("TESTES OK: login CPF/CNPJ, cadastro, bloqueio, recuperação por e-mail, 4 cargos e auditoria.")

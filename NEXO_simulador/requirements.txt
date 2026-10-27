@@ -1,0 +1,6 @@
+networkx>=3.2,<4
+numpy>=1.26,<3
+flask>=3.0,<4
+openpyxl>=3.1,<4
+PyMySQL>=1.1,<2
+cryptography>=42

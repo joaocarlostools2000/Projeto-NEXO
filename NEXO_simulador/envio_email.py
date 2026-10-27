@@ -1,0 +1,89 @@
+"""NEXO — envio de e-mail (SMTP real) para recuperação de senha.
+
+Configuração em config.ini, seção [smtp] (copie de config.exemplo.ini).
+Testar: python envio_email.py destino@exemplo.com
+"""
+
+import configparser
+import html as html_lib
+import smtplib
+import ssl
+import sys
+from email.message import EmailMessage
+from pathlib import Path
+
+PASTA = Path(__file__).resolve().parent
+CONFIG = PASTA / "config.ini"
+
+
+class ErroEmail(RuntimeError):
+    pass
+
+
+def configuracao():
+    cfg = configparser.ConfigParser()
+    cfg.read(CONFIG, encoding="utf-8")
+    if not cfg.has_section("smtp") or not cfg.get("smtp", "host", fallback="").strip():
+        raise ErroEmail("Envio de e-mail não configurado. Preencha a seção [smtp] do config.ini.")
+    s = cfg["smtp"]
+    return {
+        "host": s.get("host").strip(),
+        "porta": s.getint("porta", 587),
+        "seguranca": s.get("seguranca", "starttls").strip().lower(),  # starttls | ssl | nenhuma
+        "usuario": s.get("usuario", "").strip(),
+        "senha": s.get("senha", ""),
+        "remetente": s.get("remetente", "").strip() or s.get("usuario", "").strip(),
+    }
+
+
+def enviar(destino, assunto, texto, html=None):
+    c = configuracao()
+    msg = EmailMessage()
+    msg["From"], msg["To"], msg["Subject"] = c["remetente"], destino, assunto
+    msg.set_content(texto)
+    if html:
+        msg.add_alternative(html, subtype="html")
+    contexto = ssl.create_default_context()
+    try:
+        if c["seguranca"] == "ssl":
+            servidor = smtplib.SMTP_SSL(c["host"], c["porta"], context=contexto, timeout=20)
+        else:
+            servidor = smtplib.SMTP(c["host"], c["porta"], timeout=20)
+        with servidor:
+            if c["seguranca"] == "starttls":
+                servidor.starttls(context=contexto)
+            if c["usuario"]:
+                servidor.login(c["usuario"], c["senha"])
+            servidor.send_message(msg)
+    except (smtplib.SMTPException, OSError) as erro:
+        raise ErroEmail(f"Falha ao enviar e-mail: {erro}") from erro
+
+
+def enviar_recuperacao(destino, nome, link, validade_minutos):
+    texto = (f"Olá, {nome}.\n\nRecebemos um pedido para redefinir sua senha no NEXO.\n"
+             f"Acesse o link abaixo (válido por {validade_minutos} minutos e de uso único):\n\n{link}\n\n"
+             "Se você não fez este pedido, ignore este e-mail: sua senha atual continua válida.\n\n"
+             "NEXO — Ponto de Conexão")
+    nome_html, link_html = html_lib.escape(nome), html_lib.escape(link, quote=True)
+    html = f"""<div style="font-family:Arial,sans-serif;max-width:520px;color:#16202E">
+      <div style="background:#0B1F3A;color:#fff;padding:18px 22px;border-radius:10px 10px 0 0;font-size:20px;letter-spacing:.14em;font-weight:700">NEXO</div>
+      <div style="border:1px solid #E1E7EF;border-top:0;padding:22px;border-radius:0 0 10px 10px">
+        <p>Olá, <b>{nome_html}</b>.</p>
+        <p>Recebemos um pedido para redefinir sua senha no NEXO.</p>
+        <p style="text-align:center;margin:26px 0"><a href="{link_html}" style="background:#1B5FA8;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600">Redefinir minha senha</a></p>
+        <p style="font-size:13px;color:#4A5A6E">O link vale por {validade_minutos} minutos e só pode ser usado uma vez.
+        Se você não fez este pedido, ignore este e-mail: sua senha atual continua válida.</p>
+      </div></div>"""
+    enviar(destino, "NEXO — Redefinição de senha", texto, html)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        print("Uso: python envio_email.py destino@exemplo.com")
+        raise SystemExit(1)
+    try:
+        enviar(sys.argv[1], "NEXO — teste de e-mail", "Configuração SMTP do NEXO funcionando.")
+        print("E-mail de teste enviado para", sys.argv[1])
+    except ErroEmail as erro:
+        print(erro)
+        raise SystemExit(1) from erro

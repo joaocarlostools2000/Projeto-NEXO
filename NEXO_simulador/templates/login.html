@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEXO — Acesso</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+</head>
+<body>
+<div class="login-shell">
+  <!-- painel da marca -->
+  <aside class="login-brand">
+    <div class="brand-mark">
+      <svg class="brand-dot" viewBox="0 0 26 26" fill="none" aria-hidden="true">
+        <circle cx="5" cy="6" r="3" fill="#4D94DD"/><circle cx="21" cy="5" r="2.4" fill="#7FA4CE"/>
+        <circle cx="13" cy="14" r="4.2" fill="#fff"/><circle cx="4" cy="21" r="2.4" fill="#7FA4CE"/>
+        <circle cx="22" cy="20" r="3" fill="#4D94DD"/>
+        <path d="M5 6l8 8M21 5l-8 9M13 14l-9 7M13 14l9 6" stroke="#4D94DD" stroke-width="1.2" opacity=".75"/>
+      </svg>
+      <h1>NEXO</h1>
+    </div>
+    <p class="login-tag">Ponto de conexão</p>
+    <h2>Análise estrutural de redes de transações</h2>
+    <p class="login-lead">Grafos, matrizes e centralidades para identificar contas com relevância estrutural.</p>
+    <svg class="login-net" viewBox="0 0 360 220" aria-hidden="true">
+      <g stroke="#4D94DD" stroke-width="1.2" opacity=".55">
+        <line x1="60" y1="50" x2="170" y2="110"/><line x1="170" y1="110" x2="300" y2="60"/>
+        <line x1="170" y1="110" x2="110" y2="190"/><line x1="170" y1="110" x2="270" y2="180"/>
+        <line x1="300" y1="60" x2="270" y2="180"/><line x1="40" y1="140" x2="170" y2="110"/>
+      </g>
+      <circle cx="170" cy="110" r="18" fill="#C2263C"/><circle cx="60" cy="50" r="9" fill="#4D94DD"/>
+      <circle cx="300" cy="60" r="12" fill="#D99311"/><circle cx="110" cy="190" r="8" fill="#4D94DD"/>
+      <circle cx="270" cy="180" r="10" fill="#4D94DD"/><circle cx="40" cy="140" r="7" fill="#7FA4CE"/>
+    </svg>
+    <p class="login-foot">Protótipo acadêmico · dados fictícios</p>
+  </aside>
+
+  <!-- formulários -->
+  <main class="login-main">
+    <div class="login-card">
+
+      <!-- 1. CPF/CNPJ -->
+      <form class="etapa" id="etapa-documento" novalidate>
+        <h3>Acessar o sistema</h3>
+        <p class="sub">Informe seu CPF ou CNPJ para continuar.</p>
+        <div class="campo">
+          <label for="docInput">CPF ou CNPJ</label>
+          <input id="docInput" inputmode="numeric" autocomplete="username" placeholder="000.000.000-00" maxlength="18" required autofocus>
+          <span class="dica" id="docTipo">&nbsp;</span>
+        </div>
+        <button class="btn largo" type="submit">Continuar</button>
+        <p class="rodape">Não tem cadastro? Informe o CPF/CNPJ e você será direcionado ao cadastro.</p>
+      </form>
+
+      <!-- 2. Senha -->
+      <form class="etapa" id="etapa-senha" novalidate hidden>
+        <button type="button" class="voltar" data-ir="documento">← Trocar usuário</button>
+        <h3>Digite sua senha</h3>
+        <p class="sub"><span class="doc-chip" id="senhaDoc"></span></p>
+        <div class="campo">
+          <label for="senhaInput">Senha</label>
+          <div class="senha-wrap"><input id="senhaInput" type="password" autocomplete="current-password" required>
+            <button type="button" class="olho" data-olho="senhaInput" aria-label="Mostrar senha">👁</button></div>
+        </div>
+        <button class="btn largo" type="submit">Entrar</button>
+        <button type="button" class="link" data-ir="esqueci">Esqueci minha senha</button>
+      </form>
+
+      <!-- 3. Cadastro -->
+      <form class="etapa" id="etapa-cadastro" novalidate hidden>
+        <button type="button" class="voltar" data-ir="documento">← Voltar</button>
+        <h3>Criar cadastro</h3>
+        <p class="sub">Não encontramos <span class="doc-chip" id="cadDoc"></span>. Complete seus dados.</p>
+        <div class="campo"><label for="cadNome" id="cadNomeLabel">Nome completo</label><input id="cadNome" autocomplete="name" required></div>
+        <div class="campo"><label for="cadEmail">E-mail</label><input id="cadEmail" type="email" autocomplete="email" required>
+          <span class="dica">Usado para recuperar a senha.</span></div>
+        <div class="campo"><label for="cadSenha">Senha</label>
+          <div class="senha-wrap"><input id="cadSenha" type="password" autocomplete="new-password" required>
+            <button type="button" class="olho" data-olho="cadSenha" aria-label="Mostrar senha">👁</button></div>
+          <ul class="regras" id="cadRegras"><li data-r="tam">8 ou mais caracteres</li><li data-r="letra">Letras</li><li data-r="num">Números</li></ul></div>
+        <div class="campo"><label for="cadConf">Confirmar senha</label><input id="cadConf" type="password" autocomplete="new-password" required></div>
+        <button class="btn largo" type="submit">Criar cadastro e entrar</button>
+        <p class="rodape">Novos cadastros entram como <b>Visualizador</b>. O administrador pode alterar o cargo.</p>
+      </form>
+
+      <!-- 4. Esqueci minha senha -->
+      <form class="etapa" id="etapa-esqueci" novalidate hidden>
+        <button type="button" class="voltar" data-ir="documento">← Voltar ao login</button>
+        <h3>Recuperar senha</h3>
+        <p class="sub">Enviaremos um link de redefinição para o e-mail do cadastro.</p>
+        <div class="campo"><label for="esqDoc">CPF ou CNPJ</label><input id="esqDoc" inputmode="numeric" maxlength="18" required></div>
+        <button class="btn largo" type="submit">Enviar link por e-mail</button>
+        <div class="sucesso" id="esqOk" hidden></div>
+      </form>
+
+      <!-- 5. Redefinir (link do e-mail) -->
+      <form class="etapa" id="etapa-redefinir" novalidate hidden>
+        <h3>Definir nova senha</h3>
+        <p class="sub" id="redefQuem">Validando link…</p>
+        <div class="campo"><label for="redSenha">Nova senha</label>
+          <div class="senha-wrap"><input id="redSenha" type="password" autocomplete="new-password" required>
+            <button type="button" class="olho" data-olho="redSenha" aria-label="Mostrar senha">👁</button></div>
+          <ul class="regras" id="redRegras"><li data-r="tam">8 ou mais caracteres</li><li data-r="letra">Letras</li><li data-r="num">Números</li></ul></div>
+        <div class="campo"><label for="redConf">Confirmar nova senha</label><input id="redConf" type="password" autocomplete="new-password" required></div>
+        <button class="btn largo" type="submit" id="redBtn">Salvar nova senha</button>
+        <button type="button" class="link" data-ir="documento">Ir para o login</button>
+      </form>
+
+      <div class="msg-erro" id="erro" role="alert" hidden></div>
+    </div>
+  </main>
+</div>
+<script src="{{ url_for('static', filename='login.js') }}"></script>
+</body>
+</html>

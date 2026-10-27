@@ -1,0 +1,383 @@
+"""NEXO — simulador web com login.
+
+Executar: python app.py  →  abrir http://127.0.0.1:5000
+Usa as funções do main.py; os CSVs originais nunca são alterados.
+Transações simuladas ficam em memória até "Restaurar base original".
+Usuários, cargos e recuperação de senha: auth.py (SQLite) + envio_email.py (SMTP).
+"""
+
+import configparser
+import json
+import secrets
+import threading
+from datetime import date, timedelta
+from functools import wraps
+from pathlib import Path
+
+from flask import (Flask, Response, jsonify, redirect, render_template, request,
+                   session, url_for)
+
+import auth
+import envio_email
+import db
+import main
+
+PASTA = Path(__file__).resolve().parent
+
+
+def chave_secreta():
+    """Chave das sessões: gerada uma vez e guardada fora do código."""
+    arquivo = PASTA / "dados" / ".chave_secreta"
+    if not arquivo.exists():
+        arquivo.write_text(secrets.token_hex(32))
+    return arquivo.read_text().strip()
+
+
+def url_base():
+    cfg = configparser.ConfigParser()
+    cfg.read(PASTA / "config.ini", encoding="utf-8")
+    return cfg.get("app", "url_base", fallback=request.host_url).rstrip("/")
+
+
+app = Flask(__name__)
+app.config.update(SECRET_KEY=chave_secreta(), SESSION_COOKIE_HTTPONLY=True,
+                  SESSION_COOKIE_SAMESITE="Lax", PERMANENT_SESSION_LIFETIME=timedelta(hours=8))
+trava = threading.Lock()
+
+try:
+    auth.iniciar_banco()
+    BASE_CONTAS, BASE_TRANSACOES = main.carregar_dados()
+except (db.ErroBanco, ValueError) as erro_inicial:
+    raise SystemExit(f"\n[ERRO] Não foi possível carregar a base ({db.descricao()}): {erro_inicial}\n"
+                     "Rode: python diagnostico.py") from erro_inicial
+FONTE_DADOS = db.descricao()
+simuladas = []  # linhas no formato do CSV de transações
+
+
+def linha_csv(t):
+    return {"id_transacao": t["id"], "conta_origem": t["de"], "conta_destino": t["para"],
+            "valor": f"{t['centavos'] / 100:.2f}", "data": t["data"], "hora": t["hora"],
+            "tipo_transacao": t["tipo"]}
+
+
+def todas_transacoes():
+    """Base original + simuladas, revalidadas juntas pelo backend."""
+    linhas = [linha_csv(t) for t in BASE_TRANSACOES] + simuladas
+    return main.validar_dados(BASE_CONTAS, linhas)
+
+
+def resultados(dias=0):
+    contas, transacoes = todas_transacoes()
+    referencia = max(date.fromisoformat(t["data"]) for t in transacoes)
+    if dias:
+        inicio = referencia - timedelta(days=dias - 1)
+        transacoes = [t for t in transacoes if date.fromisoformat(t["data"]) >= inicio]
+    dados = main.calcular(contas, transacoes)
+    ids_simulados = {s["id_transacao"] for s in simuladas}
+    for t in dados["transacoes"]:
+        t["simulada"] = t["id"] in ids_simulados
+    dados["simulacao"] = {
+        "periodo_dias": dias, "data_referencia": referencia.isoformat(),
+        "transacoes_simuladas": len(simuladas),
+        "lista_simuladas": [dict(s) for s in simuladas],
+        "total_base_original": len(BASE_TRANSACOES),
+        "tipos_transacao": sorted({t["tipo"] for t in BASE_TRANSACOES}),
+        "pesos": main.PESOS,
+        "fonte_dados": FONTE_DADOS, "mysql": db.usando_mysql(),
+        "limiares": {"analise": main.LIMIAR_ANALISE, "alta": main.LIMIAR_ALTA},
+    }
+    return dados
+
+
+def dias_param():
+    try:
+        return max(0, int(request.args.get("dias", 0)))
+    except ValueError:
+        return 0
+
+
+def resumo_contas(dados):
+    return {c["id"]: {"score": c["score"], "status": c["status"], "ranking": c["ranking"],
+                      "com": c["com"], "degree": c["degree"]} for c in dados["contas"]}
+
+
+# ---------------------------------------------------------------- sessão e permissões
+
+def usuario_atual():
+    """Relê o usuário do banco a cada pedido: mudança de cargo ou desativação vale na hora."""
+    uid = session.get("uid")
+    usuario = auth.publico(auth.buscar_por_id(uid)) if uid else None
+    if usuario and not usuario["ativo"]:
+        session.clear()
+        return None
+    return usuario
+
+
+def exige(permissao):
+    def decorador(funcao):
+        @wraps(funcao)
+        def interna(*args, **kwargs):
+            usuario = usuario_atual()
+            if usuario is None:
+                return jsonify({"erro": "Sessão expirada. Faça login novamente."}), 401
+            if not auth.tem_permissao(usuario, permissao):
+                auth.registrar("acesso_negado", None, f"{usuario['nome']} → {request.path}", request.remote_addr)
+                return jsonify({"erro": f"O cargo {usuario['cargo_nome']} não tem permissão para esta ação."}), 403
+            return funcao(*args, **kwargs)
+        return interna
+    return decorador
+
+
+@app.before_request
+def protecao_csrf():
+    # Pedidos que alteram dados precisam deste cabeçalho, que só o nosso JavaScript envia.
+    if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("X-Requested-With") != "NEXO":
+        return jsonify({"erro": "Requisição inválida."}), 400
+
+
+def iniciar_sessao(usuario):
+    session.clear()
+    session.permanent = True
+    session["uid"] = usuario["id"]
+
+
+def corpo():
+    return request.get_json(silent=True) or {}
+
+
+def erro_auth(erro, status=400):
+    return jsonify({"erro": str(erro)}), status
+
+
+# ---------------------------------------------------------------- páginas
+
+@app.get("/")
+def index():
+    if usuario_atual() is None:
+        return redirect(url_for("pagina_login"))
+    return render_template("index.html")
+
+
+@app.get("/login")
+def pagina_login():
+    if usuario_atual() is not None:
+        return redirect(url_for("index"))
+    return render_template("login.html")
+
+
+@app.get("/redefinir")
+def pagina_redefinir():
+    return render_template("login.html")
+
+
+@app.get("/favicon.ico")
+def favicon():
+    return "", 204
+
+
+# ---------------------------------------------------------------- autenticação
+
+@app.post("/auth/verificar")
+def auth_verificar():
+    try:
+        r = auth.existe_cadastro(corpo().get("documento"))
+    except auth.ErroAuth as erro:
+        return erro_auth(erro)
+    if r["cadastrado"] and not r["ativo"]:
+        return erro_auth("Usuário desativado. Procure o administrador.", 403)
+    return jsonify({"cadastrado": r["cadastrado"], "tipo": r["tipo"],
+                    "documento": auth.mascarar(r["documento"])})
+
+
+@app.post("/auth/entrar")
+def auth_entrar():
+    dados = corpo()
+    try:
+        usuario = auth.autenticar(dados.get("documento"), dados.get("senha"), request.remote_addr)
+    except auth.ErroAuth as erro:
+        return erro_auth(erro, 401)
+    iniciar_sessao(usuario)
+    return jsonify({"usuario": usuario})
+
+
+@app.post("/auth/cadastrar")
+def auth_cadastrar():
+    d = corpo()
+    try:
+        usuario = auth.cadastrar(d.get("documento"), d.get("nome"), d.get("email"),
+                                 d.get("senha", ""), d.get("confirmacao", ""))
+    except auth.ErroAuth as erro:
+        return erro_auth(erro)
+    auth.registrar("cadastro", auth.somente_digitos(d.get("documento")), usuario["cargo"], request.remote_addr)
+    iniciar_sessao(usuario)
+    return jsonify({"usuario": usuario}), 201
+
+
+@app.post("/auth/esqueci")
+def auth_esqueci():
+    try:
+        linha, token = auth.criar_token_recuperacao(corpo().get("documento"))
+        if linha is None:
+            return erro_auth("CPF/CNPJ não cadastrado ou usuário desativado.", 404)
+        link = f"{url_base()}/redefinir?token={token}"
+        envio_email.enviar_recuperacao(linha["email"], linha["nome"], link, auth.VALIDADE_TOKEN_MINUTOS)
+    except auth.ErroAuth as erro:
+        return erro_auth(erro, 429 if "Aguarde" in str(erro) else 400)
+    except envio_email.ErroEmail as erro:
+        auth.registrar("email_falhou", linha["documento"], str(erro), request.remote_addr)
+        return erro_auth(erro, 503)
+    auth.registrar("recuperacao_solicitada", linha["documento"], ip=request.remote_addr)
+    return jsonify({"email": auth.mascarar_email(linha["email"]),
+                    "validade_minutos": auth.VALIDADE_TOKEN_MINUTOS})
+
+
+@app.get("/auth/token")
+def auth_token():
+    try:
+        usuario = auth.verificar_token(request.args.get("token"))
+    except auth.ErroAuth as erro:
+        return erro_auth(erro)
+    return jsonify({"nome": usuario["nome"], "documento": usuario["documento"]})
+
+
+@app.post("/auth/redefinir")
+def auth_redefinir():
+    d = corpo()
+    try:
+        auth.redefinir_senha(d.get("token"), d.get("senha", ""), d.get("confirmacao", ""), request.remote_addr)
+    except auth.ErroAuth as erro:
+        return erro_auth(erro)
+    session.clear()
+    return jsonify({"ok": True})
+
+
+@app.post("/auth/sair")
+def auth_sair():
+    usuario = usuario_atual()
+    if usuario:
+        auth.registrar("logout", None, usuario["nome"], request.remote_addr)
+    session.clear()
+    return jsonify({"ok": True})
+
+
+@app.get("/auth/eu")
+@exige("consultar")
+def auth_eu():
+    return jsonify({"usuario": usuario_atual(), "cargos": auth.CARGOS,
+                    "permissoes": {p: sorted(c) for p, c in auth.PERMISSOES.items()}})
+
+
+# ---------------------------------------------------------------- administração
+
+@app.get("/api/usuarios")
+@exige("gerenciar_usuarios")
+def api_usuarios():
+    return jsonify({"usuarios": auth.listar_usuarios(), "cargos": auth.CARGOS})
+
+
+@app.patch("/api/usuarios/<int:uid>")
+@exige("gerenciar_usuarios")
+def api_alterar_usuario(uid):
+    d = corpo()
+    eu = usuario_atual()
+    if uid == eu["id"] and ("cargo" in d or d.get("ativo") is False):
+        return erro_auth("Você não pode alterar o próprio cargo nem se desativar.")
+    try:
+        usuario = auth.alterar_usuario(uid, d.get("cargo"), d.get("ativo"), por=eu["nome"])
+    except auth.ErroAuth as erro:
+        return erro_auth(erro)
+    return jsonify({"usuario": usuario})
+
+
+@app.get("/api/auditoria")
+@exige("ver_auditoria")
+def api_auditoria():
+    return jsonify({"eventos": auth.listar_auditoria()})
+
+
+# ---------------------------------------------------------------- análise
+
+@app.get("/api/resultados")
+@exige("consultar")
+def api_resultados():
+    with trava:
+        return jsonify(resultados(dias_param()))
+
+
+@app.post("/api/transacoes")
+@exige("simular")
+def api_nova_transacao():
+    d = corpo()
+    with trava:
+        antes = resumo_contas(resultados())
+        nova = {
+            "id_transacao": f"S{len(simuladas) + 1:04d}",
+            "conta_origem": str(d.get("de", "")).strip().upper(),
+            "conta_destino": str(d.get("para", "")).strip().upper(),
+            "valor": str(d.get("valor", "")).replace(",", "."),
+            "data": str(d.get("data", "")),
+            "hora": str(d.get("hora", "")),
+            "tipo_transacao": str(d.get("tipo", "PIX")).strip() or "PIX",
+        }
+        while any(s["id_transacao"] == nova["id_transacao"] for s in simuladas):
+            nova["id_transacao"] = f"S{int(nova['id_transacao'][1:]) + 1:04d}"
+        simuladas.append(nova)
+        try:
+            depois = resumo_contas(resultados())
+        except ValueError as erro:
+            simuladas.pop()
+            return jsonify({"erro": str(erro)}), 400
+    impacto = []
+    for id_conta, novo in depois.items():
+        velho = antes[id_conta]
+        if (novo["score"] != velho["score"] or novo["status"] != velho["status"]
+                or novo["com"] != velho["com"]):
+            impacto.append({"id": id_conta, "antes": velho, "depois": novo,
+                            "delta_score": round(novo["score"] - velho["score"], 2)})
+    impacto.sort(key=lambda x: -abs(x["delta_score"]))
+    return jsonify({"transacao": nova, "impacto": impacto}), 201
+
+
+@app.delete("/api/transacoes/<tid>")
+@exige("simular")
+def api_remover_transacao(tid):
+    with trava:
+        for i, s in enumerate(simuladas):
+            if s["id_transacao"] == tid:
+                simuladas.pop(i)
+                return jsonify({"removida": tid})
+    return jsonify({"erro": "Somente transações simuladas podem ser removidas."}), 404
+
+
+@app.post("/api/simulacao/restaurar")
+@exige("simular")
+def api_restaurar():
+    with trava:
+        simuladas.clear()
+    return jsonify({"ok": True})
+
+
+@app.get("/api/exportar")
+@exige("exportar")
+def api_exportar():
+    with trava:
+        dados = resultados(dias_param())
+    return Response(json.dumps(dados, ensure_ascii=False, indent=2),
+                    mimetype="application/json",
+                    headers={"Content-Disposition": "attachment; filename=resultados_nexo.json"})
+
+
+if __name__ == "__main__":
+    if auth.contar_administradores_ativos() == 0:
+        print("Nenhum administrador cadastrado. Crie um com: python criar_admin.py")
+    import os
+    import socket
+    porta = int(os.environ.get("NEXO_PORTA", 5000))
+    # porta ocupada (outro NEXO aberto, AirPlay no macOS): usa a próxima livre
+    while porta < 5020:
+        with socket.socket() as s:
+            if s.connect_ex(("127.0.0.1", porta)) != 0:
+                break
+        porta += 1
+    print(f"NEXO simulador em http://127.0.0.1:{porta}  (Ctrl+C para parar)")
+    app.run(debug=False, port=porta)
