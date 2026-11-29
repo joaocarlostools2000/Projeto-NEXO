@@ -113,6 +113,15 @@ c.post("/auth/sair", headers=H)
 adm = cliente()
 assert adm.post("/auth/entrar", headers=H, json={"documento": CPF_ADMIN, "senha": "Senha123"}).status_code == 200
 assert adm.get("/api/importacao/modelo").status_code == 200
+matrizes = adm.get("/api/matrizes")
+assert matrizes.status_code == 200 and "L_simetrica" in matrizes.get_json()["matrizes"]
+origem = servidor.BASE_CONTAS[0]["id_conta"]
+destino = servidor.BASE_CONTAS[1]["id_conta"]
+validacao = adm.post("/api/transacoes/validar", headers=H, json={
+    "de": origem, "para": destino, "valor": "25,50",
+    "data": "2026-11-02", "hora": "10:30", "tipo": "PIX"
+})
+assert validacao.status_code == 200 and validacao.get_json()["valida"] is True
 csv_importacao = ("id_transacao,conta_origem,conta_destino,valor,data,hora,tipo_transacao\n"
                   "I001,origem,destino,250.00,2026-11-02,10:30,PIX\n").encode()
 upload = adm.post("/api/importacao/previa", headers=H,
