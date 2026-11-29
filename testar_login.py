@@ -16,6 +16,7 @@ import db
 db.SQLITE = Path(tempfile.mkdtemp()) / "teste.db"
 import auth
 import app as servidor  # noqa: E402  (importa depois de trocar o banco)
+from app.server import BASE_CONTAS  # noqa: E402
 import envio_email      # noqa: E402
 
 auth.iniciar_banco()
@@ -115,8 +116,8 @@ assert adm.post("/auth/entrar", headers=H, json={"documento": CPF_ADMIN, "senha"
 assert adm.get("/api/importacao/modelo").status_code == 200
 matrizes = adm.get("/api/matrizes")
 assert matrizes.status_code == 200 and "L_simetrica" in matrizes.get_json()["matrizes"]
-origem = servidor.BASE_CONTAS[0]["id_conta"]
-destino = servidor.BASE_CONTAS[1]["id_conta"]
+origem = BASE_CONTAS[0]["id_conta"]
+destino = BASE_CONTAS[1]["id_conta"]
 validacao = adm.post("/api/transacoes/validar", headers=H, json={
     "de": origem, "para": destino, "valor": "25,50",
     "data": "2026-11-02", "hora": "10:30", "tipo": "PIX"
