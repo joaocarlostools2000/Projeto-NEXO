@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEXO — Concluir cadastro Google</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+<style>
+.google-wrap{min-height:100vh;display:grid;place-items:center;padding:24px;background:#f3f6fa}
+.google-card{width:min(100%,460px);padding:32px;background:#fff;border-radius:16px;box-shadow:0 18px 55px #10243b18}
+.google-card h1{color:#0b1f3a}.google-card p{color:#526176;line-height:1.6}
+.google-card label{display:block;font-weight:600;margin:15px 0 6px}.google-card input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box}
+.google-card button{margin-top:20px;width:100%;padding:13px;border:0;border-radius:8px;background:#1b5fa8;color:#fff;font-weight:700}
+#googleErro{color:#a32030;font-size:13px}
+</style></head>
+<body><main class="google-wrap"><section class="google-card">
+<h1>Concluir cadastro no NEXO</h1>
+<p>O Google confirmou o endereço <b>{{ email }}</b>. Informe seu CPF ou CNPJ para criar o acesso com o perfil Visualizador.</p>
+<form id="googleForm">
+<label for="googleDocumento">CPF ou CNPJ</label><input id="googleDocumento" inputmode="numeric" maxlength="18" required>
+<label for="googleNome">Nome completo ou razão social</label><input id="googleNome" value="{{ nome }}" minlength="3" required>
+<button type="submit" id="googleEnviar">Concluir cadastro</button>
+<p id="googleErro" role="alert"></p>
+</form></section></main>
+<script>
+(() => {
+const form=document.getElementById("googleForm"), erro=document.getElementById("googleErro"), botao=document.getElementById("googleEnviar");
+form.addEventListener("submit",async e=>{
+ e.preventDefault(); botao.disabled=true; erro.textContent="";
+ try{
+  const r=await fetch("/auth/google/concluir",{method:"POST",headers:{"Content-Type":"application/json","X-Requested-With":"NEXO"},
+   body:JSON.stringify({documento:document.getElementById("googleDocumento").value,nome:document.getElementById("googleNome").value})});
+  const d=await r.json(); if(!r.ok) throw new Error(d.erro||"Não foi possível concluir o cadastro.");
+  location.href="/app";
+ }catch(x){erro.textContent=x.message;}finally{botao.disabled=false;}
+});
+})();
+</script></body></html>
