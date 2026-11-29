@@ -22,6 +22,7 @@ import envio_email
 import db
 import main
 from nucleo.risco import avaliar_risco, validar_parametros, PARAMETROS_PADRAO, PARAMETROS_INFO
+from nucleo.comparacao import comparar, compacto
 from nucleo.bancario import (atribuir_instituicoes, avaliar_transacao,
                              validar_regras, REGRAS_PADRAO)
 from nucleo.importacao import prever_importacao, modelo_xlsx, LIMITE_BYTES
@@ -375,6 +376,22 @@ def api_restaurar():
     with trava:
         simuladas.clear()
     return jsonify({"ok": True})
+
+
+@app.get("/api/comparar")
+@exige("relatorios")
+def api_comparar():
+    cenario_a = request.args.get("a", "base")
+    cenario_b = request.args.get("b", "atual")
+    if {cenario_a, cenario_b} - {"base", "atual"}:
+        return erro_auth("Nesta etapa, compare os cenários 'base' e 'atual'.", 400)
+    base = main.calcular(BASE_CONTAS, BASE_TRANSACOES)
+    atual = resultados(dias_param())
+    dados_a = base if cenario_a == "base" else atual
+    dados_b = base if cenario_b == "base" else atual
+    comparacao = comparar(dados_a, dados_b)
+    return jsonify({"comparacao": comparacao, "resumo": compacto(comparacao),
+                    "cenarios": {"a": cenario_a, "b": cenario_b}})
 
 
 @app.get("/api/risco")
