@@ -72,9 +72,16 @@ assert ruim.status_code == 400 and "8 caracteres" in ruim.get_json()["erro"]
 r = c.post("/auth/cadastrar", headers=H, json={"documento": "11.222.333/0001-81", "nome": "Empresa X Ltda",
                                                "email": "contato@empresa.test", "senha": "Empresa2026",
                                                "confirmacao": "Empresa2026", "cargo": "administrador"})
-assert r.status_code == 201 and r.get_json()["usuario"]["cargo"] == "visualizador"  # cargo do pedido é ignorado
-assert c.get("/").status_code == 200                                                  # página pública
-assert c.get("/app").status_code == 200                                                # aplicação autenticada
+assert r.status_code == 201 and r.get_json()["confirmacao_pendente"] is True
+assert c.get("/").status_code == 200
+assert c.get("/app").status_code == 302
+verificacao_pendente = c.post("/auth/verificar", headers=H, json={"documento": CNPJ}).get_json()
+assert verificacao_pendente["email_confirmado"] is False
+assert c.post("/auth/entrar", headers=H, json={"documento": CNPJ, "senha": "Empresa2026"}).status_code == 401
+token_confirmacao = re.search(r"/confirmar\?token=([\w-]+)", enviados[-1][1]).group(1)
+confirmado = c.post("/auth/confirmar", headers=H, json={"token": token_confirmacao})
+assert confirmado.status_code == 200 and confirmado.get_json()["usuario"]["email_confirmado"] is True
+assert c.get("/app").status_code == 200
 dup = c.post("/auth/cadastrar", headers=H, json={"documento": CNPJ, "nome": "Outra", "email": "o@o.com",
                                                  "senha": "Senha123", "confirmacao": "Senha123"})
 assert dup.status_code == 400 and "Já existe" in dup.get_json()["erro"]
