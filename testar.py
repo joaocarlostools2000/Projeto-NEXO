@@ -77,6 +77,9 @@ assert cliente.get('/api/matrizes').get_json()['matrizes']['L_simetrica']
 for formato in ("pdf", "xlsx", "csv", "docx", "pptx", "json"):
     exportado = cliente.get(f"/api/relatorio?tipo=analise&formato={formato}")
     assert exportado.status_code == 200 and len(exportado.data) > 100, formato
+for formato in ("pdf", "xlsx", "csv", "docx", "pptx", "json"):
+    exportado = cliente.get(f"/api/relatorio?tipo=comparacao&formato={formato}&a=base&b=atual")
+    assert exportado.status_code == 200 and len(exportado.data) > 100, ("comparacao", formato)
 risco = cliente.get('/api/risco').get_json()
 assert len(risco['contas']) == 40 and 'evidencias' in risco['contas'][0]
 parametros = cliente.get('/api/parametros-risco').get_json()
