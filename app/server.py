@@ -554,11 +554,13 @@ def auth_google_retorno():
                 if linha:
                     if not linha["ativo"]:
                         return erro_auth("A conta vinculada está desativada.", 403)
+                    c.execute("UPDATE usuarios SET email_confirmado = 1 WHERE id = ?", (linha["id"],))
                     c.execute(
                         "INSERT INTO identidades_google (usuario_id, sub, email, criado_em) VALUES (?, ?, ?, ?)",
                         (linha["id"], identidade["sub"], identidade["email"],
                          datetime.now().replace(microsecond=0).isoformat())
                     )
+                    linha = c.execute("SELECT * FROM usuarios WHERE id = ?", (linha["id"],)).fetchone()
                     usuario = auth.publico(linha)
                 else:
                     session["google_pendente"] = identidade
