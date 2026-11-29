@@ -37,7 +37,7 @@ const ui = {
    --------------------------------------------------------- */
 const estado = {
   usuario: null, cargos: {}, permissoes: {},
-  periodo: 0, dados: null, porId: {}, limiares: {analise:45, alta:70},
+  periodo: 0, dados: null, porId: {}, matrizes: null, espectral: null, limiares: {analise:45, alta:70},
   destaque: new Set(), ultimoImpacto: null
 };
 
@@ -91,6 +91,8 @@ function classificar(){
 async function carregar(){
   const dados = await api(`/api/resultados?dias=${estado.periodo}`);
   estado.dados = dados;
+  estado.matrizes = null;
+  estado.espectral = dados.espectral;
   estado.porId = Object.fromEntries(dados.contas.map(c=>[c.id,c]));
   const ref = paraData(dados.simulacao.data_referencia);
   dados.transacoes.forEach(t => { t.dias = Math.round((ref - paraData(t.data))/86400000); });
@@ -561,8 +563,15 @@ const rede = (() => {
     L_simetrica:"Laplaciana simétrica Ls = Ds − As, usada em L v = λ v."
   };
 
-  function matrizes(){
-    const nome = el("matSel").value, m = estado.dados.matrizes, ids = m.ordem_contas, M = m[nome];
+  async function matrizes(){
+    if(!estado.matrizes){
+      try{
+        const resposta = await api("/api/matrizes?dias=" + estado.periodo);
+        estado.matrizes = resposta.matrizes;
+        estado.espectral = resposta.espectral;
+      }catch(erro){ ui.toast(esc(erro.message), true); return; }
+    }
+    const nome = el("matSel").value, m = estado.matrizes, ids = m.ordem_contas, M = m[nome];
     el("matTitulo").textContent = `Matriz ${nome.replace("_simetrica"," simétrica")} — ${ids.length} × ${ids.length}`;
     el("matDesc").textContent = descMatriz[nome];
     const maxW = Math.max(...M.flat().map(Math.abs), 1);
@@ -578,7 +587,7 @@ const rede = (() => {
     el("matFull").innerHTML = `<table class="matrix heat"><thead><tr><th></th>${ids.map(i=>`<th>${i.slice(1)}</th>`).join("")}</tr></thead><tbody>
       ${M.map((linha,i)=>`<tr><th>${ids[i]}</th>${linha.map((v,j)=>celula(v,i,j)).join("")}</tr>`).join("")}</tbody></table>`;
 
-    const e = estado.dados.espectral, av = e.autovalores;
+    const e = estado.espectral, av = e.autovalores;
     charts.barras(el("chartEig"), av.map((v,i)=>({rotulo:`λ${i+1}`, valor:v, cor: v<1e-8?"var(--amber)":"var(--blue)"})),
       v=>fmtNum(v,4), v=>fmtNum(v,1));
     const zeros = av.filter(v=>v<1e-8).length;
@@ -602,6 +611,7 @@ const rede = (() => {
       [...el("redeTabs").children].forEach(x=>x.classList.toggle("active", x===b));
       ["grafo","padroes","comunidades","matriz"].forEach(t =>
         el("tab-"+t).style.display = t===b.dataset.tab ? "" : "none");
+      if(b.dataset.tab==="matriz") matrizes();
     });
     el("matSel").addEventListener("change", matrizes);
     ligado = true;
@@ -609,7 +619,8 @@ const rede = (() => {
   function atualizar(){
     if(!ligado) init();
     const primeira = !Object.keys(posicoes).length;
-    preparar(); legenda(); estatisticas(); padroes(); comunidades(); matrizes();
+    preparar(); legenda(); estatisticas(); padroes(); comunidades();
+    if(el("redeTabs").querySelector("button[data-tab='matriz'].active")) matrizes();
     primeira ? animar(320) : animar(90, 18);
   }
   function rotulos(v){ mostrarRotulos = v; desenhar(); }
