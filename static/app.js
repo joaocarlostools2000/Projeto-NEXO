@@ -269,31 +269,31 @@ const rede = (() => {
     if(!c) return;
     const envia=estado.dados.transacoes.filter(t=>t.de===id), recebe=estado.dados.transacoes.filter(t=>t.para===id);
     const unicos=l=>[...new Set(l)].join(", ")||"—";
-    ui.drawer('Conta '+c.id, \`
-      <div style="margin-bottom:14px">\${pill(c.status)} <span style="font-size:12px;color:var(--ink-3)">\${esc(c.titular)}</span></div>
+    ui.drawer('Conta '+c.id, `
+      <div style="margin-bottom:14px">${pill(c.status)} <span style="font-size:12px;color:var(--ink-3)">${esc(c.titular)}</span></div>
       <div class="grid g2" style="gap:10px">
-        \${[["Score",fmtNum(c.score,1)],["Ranking","#"+c.ranking],["Degree",c.degree],["Comunidade",c.com],["Betweenness",fmtNum(c.betw,3)],["Closeness",fmtNum(c.close,3)]]
-          .map(([k,v])=>\`<div class="kpi" style="padding:12px 14px;box-shadow:none"><h4>\${k}</h4><div class="val" style="font-size:22px">\${v}</div></div>\`).join("")}
+        ${[["Score",fmtNum(c.score,1)],["Ranking","#"+c.ranking],["Degree",c.degree],["Comunidade",c.com],["Betweenness",fmtNum(c.betw,3)],["Closeness",fmtNum(c.close,3)]]
+          .map(([k,v])=>`<div class="kpi" style="padding:12px 14px;box-shadow:none"><h4>${k}</h4><div class="val" style="font-size:22px">${v}</div></div>`).join("")}
       </div>
-      <p style="font-size:12.5px;color:var(--ink-2);margin:16px 0 4px"><strong>\${c.inDeg}</strong> contas enviaram valores e <strong>\${c.outDeg}</strong> contas receberam valores desta conta.</p>
-      <p style="font-size:12.5px;color:var(--ink-2)">Entrada: <strong>\${fmtBRL(c.entrada)}</strong> · Saída: <strong>\${fmtBRL(c.saida)}</strong> · Imbalance \${fmtNum(c.imbalance,3)}</p>
-      <p style="font-size:12.5px;color:var(--ink-2)">Recebe de: \${unicos(recebe.map(t=>t.de))}<br>Envia para: \${unicos(envia.map(t=>t.para))}</p>
-      <button class="btn" style="width:100%;margin-top:12px" data-conta="\${c.id}">Abrir detalhes da conta</button>
-      <button class="btn ghost" style="width:100%;margin-top:8px" data-simular="\${c.id}">Simular transação a partir desta conta</button>\`);
+      <p style="font-size:12.5px;color:var(--ink-2);margin:16px 0 4px"><strong>${c.inDeg}</strong> contas enviaram valores e <strong>${c.outDeg}</strong> contas receberam valores desta conta.</p>
+      <p style="font-size:12.5px;color:var(--ink-2)">Entrada: <strong>${fmtBRL(c.entrada)}</strong> · Saída: <strong>${fmtBRL(c.saida)}</strong> · Imbalance ${fmtNum(c.imbalance,3)}</p>
+      <p style="font-size:12.5px;color:var(--ink-2)">Recebe de: ${unicos(recebe.map(t=>t.de))}<br>Envia para: ${unicos(envia.map(t=>t.para))}</p>
+      <button class="btn" style="width:100%;margin-top:12px" data-conta="${c.id}">Abrir detalhes da conta</button>
+      <button class="btn ghost" style="width:100%;margin-top:8px" data-simular="${c.id}">Simular transação a partir desta conta</button>`);
   }
 
   function estatisticas(){
     const d=estado.dados,n=d.contas.length,m=d.rede.arestas.length;
     const top=[...d.contas].sort((a,b)=>b.betw-a.betw)[0];
-    el("netStats").innerHTML=\`
+    el("netStats").innerHTML=`
       <h3 style="margin:0 0 12px;font-size:14.5px">Resumo da rede</h3>
       <dl class="kv" style="grid-template-columns:190px 1fr;font-size:12.5px">
-        <dt>Nós (contas)</dt><dd>\${n}</dd><dt>Conexões dirigidas distintas</dt><dd>\${m}</dd>
-        <dt>Transações</dt><dd>\${d.transacoes.length}</dd><dt>Densidade do grafo</dt><dd>\${fmtNum(m/(n*(n-1)),3)}</dd>
-        <dt>Maior intermediação</dt><dd><a href="#" data-conta="\${top.id}" class="mono-id">\${top.id}</a> · betweenness \${fmtNum(top.betw,3)}</dd>
-        <dt>Comunidades (Louvain)</dt><dd>\${d.dashboard.total_comunidades} · modularidade \${fmtNum(d.dashboard.modularidade_louvain,3)}</dd>
-        <dt>Componentes conexas</dt><dd>\${d.espectral.componentes_conexas}</dd>
-      </dl>\`;
+        <dt>Nós (contas)</dt><dd>${n}</dd><dt>Conexões dirigidas distintas</dt><dd>${m}</dd>
+        <dt>Transações</dt><dd>${d.transacoes.length}</dd><dt>Densidade do grafo</dt><dd>${fmtNum(m/(n*(n-1)),3)}</dd>
+        <dt>Maior intermediação</dt><dd><a href="#" data-conta="${top.id}" class="mono-id">${top.id}</a> · betweenness ${fmtNum(top.betw,3)}</dd>
+        <dt>Comunidades (Louvain)</dt><dd>${d.dashboard.total_comunidades} · modularidade ${fmtNum(d.dashboard.modularidade_louvain,3)}</dd>
+        <dt>Componentes conexas</dt><dd>${d.espectral.componentes_conexas}</dd>
+      </dl>`;
   }
 
   async function garantirGrafo(){
@@ -311,14 +311,14 @@ const rede = (() => {
         aoSobrevoar:(c,event)=>{
           const tip=el("tip");
           if(!c||!event){tip.style.opacity=0;return;}
-          tip.innerHTML=\`<b>Conta \${esc(c.conta)}</b>
-            <div>Score<span>\${fmtNum(c.score,1)}</span></div>
-            <div>Degree<span>\${c.grau}</span></div>
-            <div>Betweenness<span>\${fmtNum(c.betw,3)}</span></div>
-            <div>Closeness<span>\${fmtNum(c.close,3)}</span></div>
-            <div>Flow<span>\${fmtBRL(c.flow)}</span></div>
-            <div>Comunidade<span>\${c.com}</span></div>
-            <div>Status<span>\${esc(c.status)}</span></div>\`;
+          tip.innerHTML=`<b>Conta ${esc(c.conta)}</b>
+            <div>Score<span>${fmtNum(c.score,1)}</span></div>
+            <div>Degree<span>${c.grau}</span></div>
+            <div>Betweenness<span>${fmtNum(c.betw,3)}</span></div>
+            <div>Closeness<span>${fmtNum(c.close,3)}</span></div>
+            <div>Flow<span>${fmtBRL(c.flow)}</span></div>
+            <div>Comunidade<span>${c.com}</span></div>
+            <div>Status<span>${esc(c.status)}</span></div>`;
           tip.style.left=(event.clientX+14)+"px";tip.style.top=(event.clientY+14)+"px";tip.style.opacity=1;
         }
       });
