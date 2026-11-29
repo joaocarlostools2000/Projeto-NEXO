@@ -125,6 +125,8 @@ transacoes_api = adm.get("/api/transacoes?pagina=1&limite=10")
 assert transacoes_api.status_code == 200 and len(transacoes_api.get_json()["transacoes"]) == 10
 recorte = adm.get("/api/transacoes?inicio=2026-11-01&fim=2026-11-30&min=0")
 assert recorte.status_code == 200
+risco_recortado = adm.get("/api/risco?inicio=2026-11-01&fim=2026-11-30")
+assert risco_recortado.status_code == 200 and "contas" in risco_recortado.get_json()
 assert adm.get("/api/resultados?inicio=2026-11-01&fim=2026-11-30").status_code == 200
 assert adm.get("/api/transacoes?inicio=2026-12-31&fim=2026-01-01").status_code == 400
 origem = BASE_CONTAS[0]["id_conta"]
