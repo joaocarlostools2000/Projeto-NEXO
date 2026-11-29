@@ -80,10 +80,10 @@ def configuracao_mysql(config: Mapping[str, str] | None = None) -> dict[str, str
         raise ValueError("DB_HOST não foi configurado.")
     obrigatorias = {
         "host": host,
-        "user": str(cfg.get("DB_USER", cfg.get("USUARIO", ""))).strip(),
-        "password": str(cfg.get("DB_PASSWORD", cfg.get("SENHA", ""))),
-        "database": str(cfg.get("DB_NAME", cfg.get("BANCO", "nexo"))).strip(),
-        "port": str(cfg.get("DB_PORT", cfg.get("PORTA", "3306"))).strip(),
+        "user": str(cfg.get("DB_USER", cfg.get("USER", cfg.get("USUARIO", "")))).strip(),
+        "password": str(cfg.get("DB_PASSWORD", cfg.get("PASSWORD", cfg.get("SENHA", "")))),
+        "database": str(cfg.get("DB_NAME", cfg.get("DATABASE", cfg.get("BANCO", "nexo")))).strip(),
+        "port": str(cfg.get("DB_PORT", cfg.get("PORT", cfg.get("PORTA", "3306")))).strip(),
         "ssl_ca": str(cfg.get("DB_SSL_CA", cfg.get("SSL_CA", ""))).strip(),
     }
     if not obrigatorias["user"] or not obrigatorias["password"]:
