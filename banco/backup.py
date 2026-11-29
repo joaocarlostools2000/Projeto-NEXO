@@ -11,11 +11,11 @@ import db
 
 RAIZ = Path(__file__).resolve().parents[1]
 PASTA_BACKUPS = RAIZ / "dados" / "backups"
-PADRAO_NOME = re.compile(r"^nexo_backup_\d{8}_\d{6}\.(?:db|sql)$")
+PADRAO_NOME = re.compile(r"^nexo_backup_\d{8}_\d{6}_\d{6}\.(?:db|sql)$")
 
 
 def _nome_agora(extensao: str) -> str:
-    return "nexo_backup_" + datetime.now().strftime("%Y%m%d_%H%M%S") + "." + extensao
+    return "nexo_backup_" + datetime.now().strftime("%Y%m%d_%H%M%S_%f") + "." + extensao
 
 
 def _sql_literal(valor) -> str:
@@ -50,6 +50,7 @@ def _backup_mysql(destino: Path) -> None:
     conexao = db.conectar_mysql()
     try:
         cursor = conexao.cursor()
+        cursor.execute("START TRANSACTION WITH CONSISTENT SNAPSHOT")
         cursor.execute("SHOW TABLES")
         tabelas = [linha[0] for linha in cursor.fetchall()]
         partes = [
