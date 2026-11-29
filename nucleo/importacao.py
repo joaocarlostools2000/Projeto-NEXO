@@ -223,6 +223,7 @@ def modelo_xlsx() -> bytes:
     contas.title = "Contas"
     contas.append(["id_conta", "tipo_titular", "data_abertura"])
     contas.append(["C001", "Pessoa Física", "2024-01-15"])
+    contas.append(["C002", "Pessoa Jurídica", "2024-02-01"])
     tx = wb.create_sheet("Transacoes")
     tx.append(["id_transacao", "conta_origem", "conta_destino", "valor", "data", "hora", "tipo_transacao"])
     tx.append(["T0001", "C001", "C002", "150.00", "2026-01-15", "10:30", "PIX"])
