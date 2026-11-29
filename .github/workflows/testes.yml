@@ -23,6 +23,8 @@ jobs:
           python -m pip install -r requirements.txt
       - name: Verificar sintaxe
         run: python -m compileall -q main.py nucleo app.py auth.py db.py
+      - name: Testes unitários dos módulos puros
+        run: python -m unittest discover -s testes -v
       - name: Testes de motor e API
         env:
           NEXO_BANCO: local

@@ -35,7 +35,6 @@ class TesteNucleo(unittest.TestCase):
     def test_bancos_iguais_em_transferencia(self):
         bancos = atribuir_instituicoes(self.contas, self.transacoes)
         self.assertEqual(bancos["C001"], bancos["C002"])
-        self.assertEqual(bancos["C002"], bancos["C003"]) if False else None
         self.assertEqual(bancos, atribuir_instituicoes(self.contas, self.transacoes))
 
     def test_regra_bancaria_bloqueia_ted_fim_de_semana(self):

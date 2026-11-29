@@ -12,7 +12,7 @@ from typing import Any
 ACOES = {"bloquear", "alertar", "desligada"}
 
 REGRAS_PADRAO = {
-    "pix_24h": {"acao": "alertar", "descricao": "PIX disponível em qualquer horário"},
+    "pix_24h": {"acao": "desligada", "descricao": "PIX disponível em qualquer horário"},
     "pix_noturno_pf": {"acao": "alertar", "descricao": "PIX noturno envolvendo pessoa física"},
     "ted_dia_util": {"acao": "bloquear", "descricao": "TED apenas em dias úteis"},
     "ted_horario": {"acao": "bloquear", "descricao": "TED dentro da janela bancária simulada"},
