@@ -130,6 +130,32 @@ em PDF/XLSX/CSV/DOCX/PPTX/JSON. Esses fluxos exigem configuração própria de S
 Google, credenciais OAuth do projeto. A branch ainda precisa de execução completa dos testes,
 revisão funcional da interface e validação de implantação antes de produção.
 
+## Preparação para deploy na Square Cloud
+
+O projeto já contém o manifesto `squarecloud.app`:
+- `MAIN=app/__main__.py`
+- `START=python -m app`
+- `MEMORY=512`
+
+Antes de publicar, configure no painel da hospedagem as variáveis abaixo (não coloque credenciais no GitHub):
+
+| Variável | Valor / finalidade |
+|---|---|
+| `NEXO_BANCO` | `mysql` para banco externo persistente |
+| `DB_HOST`, `DB_PORT` | Host e porta do MySQL |
+| `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Credenciais e nome do banco |
+| `DB_SSL_CA` | Caminho do certificado CA disponível no ambiente, por exemplo `dados/ca.pem` |
+| `NEXO_SECRET_KEY` | Segredo aleatório estável com pelo menos 32 caracteres |
+| `NEXO_URL_BASE` | URL pública HTTPS do NEXO, sem barra no final |
+| `NEXO_COOKIE_SECURE` | `true` quando o domínio estiver servindo por HTTPS |
+| `PORT` | Porta fornecida pela Square Cloud |
+
+**Persistência:** não use SQLite local como banco definitivo em hospedagem com sistema de arquivos efêmero. Use MySQL gerenciado e confirme que o certificado CA está disponível no caminho configurado. A inicialização executa as migrações do esquema; o banco MySQL precisa existir e o usuário precisa ter permissões para criar/alterar tabelas.
+
+Configure também SMTP se for usar confirmação de e-mail, recuperação de senha ou convites. Google OAuth é opcional e exige cadastrar a URL pública de retorno `/auth/google/retorno`.
+
+**Não publique** `.env`, `config.ini`, `ca.pem`, `dados/.chave_secreta` ou qualquer backup. Gere o segredo de sessão fora do repositório e mantenha o mesmo valor entre reinicializações e novas versões. O deploy só deve ser feito depois de os testes do GitHub Actions passarem e de validar a conexão com o banco de produção.
+
 ## Banco de dados MySQL no Aiven
 
 ### 1. Pegar os dados de conexão no Aiven
