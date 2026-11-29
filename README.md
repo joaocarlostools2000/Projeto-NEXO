@@ -134,8 +134,10 @@ revisão funcional da interface e validação de implantação antes de produç�
 
 O projeto já contém o manifesto `squarecloud.app`:
 - `MAIN=app/__main__.py`
-- `START=python -m app`
+- `START=gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 app.server:app`
 - `MEMORY=512`
+
+A aplicação web usa Gunicorn em produção, em vez do servidor de desenvolvimento embutido do Flask. O comando mantém um worker e quatro threads para respeitar o limite de memória inicial; ajuste somente após medir o consumo real.
 
 Antes de publicar, configure no painel da hospedagem as variáveis abaixo (não coloque credenciais no GitHub):
 
@@ -150,7 +152,7 @@ Antes de publicar, configure no painel da hospedagem as variáveis abaixo (não 
 | `NEXO_COOKIE_SECURE` | `true` quando o domínio estiver servindo por HTTPS |
 | `PORT` | Porta fornecida pela Square Cloud |
 
-**Persistência:** não use SQLite local como banco definitivo em hospedagem com sistema de arquivos efêmero. Use MySQL gerenciado e confirme que o certificado CA está disponível no caminho configurado. A inicialização executa as migrações do esquema; o banco MySQL precisa existir e o usuário precisa ter permissões para criar/alterar tabelas.
+**Persistência:** a documentação atual da Square Cloud informa que o disco da aplicação persiste entre reinicializações e deploys. Mesmo assim, para o NEXO em uso compartilhado, prefira MySQL gerenciado: ele separa os dados do ciclo de vida da aplicação e facilita operação e manutenção. Se optar por SQLite para uma demonstração individual, confirme a persistência do diretório `dados/` e mantenha backups externos. Confirme também que o certificado CA do MySQL está disponível no caminho configurado. A inicialização executa as migrações do esquema; o banco MySQL precisa existir e o usuário precisa ter permissões para criar/alterar tabelas.
 
 Configure também SMTP se for usar confirmação de e-mail, recuperação de senha ou convites. Google OAuth é opcional e exige cadastrar a URL pública de retorno `/auth/google/retorno`.
 
