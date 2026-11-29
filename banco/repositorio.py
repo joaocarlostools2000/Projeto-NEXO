@@ -48,9 +48,9 @@ def adicionar_transacao_simulada(usuario_id: int, transacao: dict) -> None:
 
 def remover_transacao_simulada(usuario_id: int, ident: str) -> bool:
     with db.conectar() as c:
-        c.execute("DELETE FROM simulacao_transacoes WHERE usuario_id = ? AND id_transacao = ?",
+        cur = c.execute("DELETE FROM simulacao_transacoes WHERE usuario_id = ? AND id_transacao = ?",
                   (usuario_id, ident))
-        return getattr(c.bruta, "rowcount", 0) > 0
+        return cur.rowcount > 0
 
 def limpar_simulacoes(usuario_id: int) -> None:
     with db.conectar() as c:
@@ -83,7 +83,7 @@ def buscar_cenario(usuario_id: int, cenario_id: int) -> dict | None:
 
 def excluir_cenario(usuario_id: int, cenario_id: int) -> bool:
     with db.conectar() as c:
-        c.execute("DELETE FROM cenarios WHERE usuario_id = ? AND id = ?", (usuario_id, cenario_id))
+        cur = c.execute("DELETE FROM cenarios WHERE usuario_id = ? AND id = ?", (usuario_id, cenario_id))
         return getattr(c.bruta, "rowcount", 0) > 0
 
 def registrar_caso(conta_id: str, situacao: str, comentario: str, usuario: str) -> None:

@@ -20,6 +20,7 @@ from flask import (Flask, Response, jsonify, redirect, render_template, request,
 import auth
 import envio_email
 import db
+from banco.migracoes import migrar
 import main
 from nucleo.risco import avaliar_risco, validar_parametros, PARAMETROS_PADRAO, PARAMETROS_INFO
 from nucleo.comparacao import comparar, compacto
@@ -52,8 +53,9 @@ trava = threading.Lock()
 
 try:
     auth.iniciar_banco()
+    migrar()
     BASE_CONTAS, BASE_TRANSACOES = main.carregar_dados()
-except (db.ErroBanco, ValueError) as erro_inicial:
+except (db.ErroBanco, ValueError, RuntimeError) as erro_inicial:
     raise SystemExit(f"\n[ERRO] Não foi possível carregar a base ({db.descricao()}): {erro_inicial}\n"
                      "Rode: python diagnostico.py") from erro_inicial
 FONTE_DADOS = db.descricao()
