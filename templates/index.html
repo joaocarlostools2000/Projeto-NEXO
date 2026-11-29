@@ -313,7 +313,14 @@
             <div id="cmpExemplo" class="note mt">Selecione a base, a simulação atual ou um cenário salvo. A comparação considera apenas cenários pertencentes ao usuário autenticado.</div>
             <div id="cmpResultado" class="mt"></div>
             <div id="cmpGrafoA" class="mt"></div><div id="cmpGrafoB" class="mt"></div>
-            <div class="filters mt" id="cmpExportar"><button class="btn ghost sm" data-formato="json">Exportar comparação JSON</button></div>
+            <div class="filters mt" id="cmpExportar">
+              <button class="btn ghost sm" data-formato="json">JSON</button>
+              <button class="btn ghost sm" data-formato="pdf">PDF</button>
+              <button class="btn ghost sm" data-formato="xlsx">Excel</button>
+              <button class="btn ghost sm" data-formato="csv">CSV ZIP</button>
+              <button class="btn ghost sm" data-formato="docx">Word</button>
+              <button class="btn ghost sm" data-formato="pptx">PowerPoint</button>
+            </div>
             <div class="table-wrap mt"><table><thead><tr><th>Conta</th><th>Score A</th><th>Score B</th><th>Variação</th><th>Ranking A</th><th>Ranking B</th><th>Status A</th><th>Status B</th></tr></thead><tbody id="cmpTabela"></tbody></table></div>
           </div>
         </div>
