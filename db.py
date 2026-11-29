@@ -34,22 +34,29 @@ class ErroBanco(RuntimeError):
 
 
 def config_mysql():
-    """Dados de conexão do [mysql] no config.ini, ou None se não configurado."""
-    if os.environ.get("NEXO_BANCO") == "local":  # usado pelos testes: nunca tocar no banco real
+    """Resolve MySQL com precedência ambiente > .env > config.ini."""
+    from nucleo.configuracao import carregar_configuracao, configuracao_mysql, modo_banco
+
+    cfg = carregar_configuracao(PASTA)
+    modo = modo_banco(cfg)
+    if modo == "sqlite":
         return None
-    cfg = configparser.ConfigParser()
-    cfg.read(CONFIG, encoding="utf-8")
-    if not cfg.has_section("mysql") or not cfg.get("mysql", "host", fallback="").strip():
-        return None
-    m = cfg["mysql"]
-    ca = m.get("ssl_ca", "").strip()
+    dados = configuracao_mysql(cfg)
+    if os.environ.get("NEXO_MYSQL_BANCO"):
+        dados["database"] = os.environ["NEXO_MYSQL_BANCO"].strip()
+    ca = dados.get("ssl_ca", "").strip()
     if ca and not Path(ca).is_absolute():
         ca = str(PASTA / ca)
-    return {"host": m.get("host").strip(), "porta": m.getint("porta", 3306),
-            "usuario": m.get("usuario", "").strip(), "senha": m.get("senha", ""),
-            "banco": os.environ.get("NEXO_MYSQL_BANCO") or m.get("banco", "nexo").strip() or "nexo",
-            "ssl_ca": ca}
-
+    dados["ssl_ca"] = ca
+    # Mantém os nomes internos já utilizados pelo adaptador legado.
+    return {
+        "host": dados["host"],
+        "porta": int(dados["port"]),
+        "usuario": dados["user"],
+        "senha": dados["password"],
+        "banco": dados["database"] or "nexo",
+        "ssl_ca": dados["ssl_ca"],
+    }
 
 def usando_mysql():
     return config_mysql() is not None
