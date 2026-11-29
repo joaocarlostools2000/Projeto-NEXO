@@ -53,7 +53,7 @@ def cliente():
 # ---- configuração de produção: segredo estável e URL pública dos e-mails
 with patch.object(server_mod, "carregar_configuracao", return_value={"NEXO_SECRET_KEY": "s" * 48}):
     assert server_mod.chave_secreta() == "s" * 48
-with patch.object(servidor, "carregar_configuracao", return_value={"NEXO_URL_BASE": "https://nexo.example/"}):
+with patch.object(server_mod, "carregar_configuracao", return_value={"NEXO_URL_BASE": "https://nexo.example/"}):
     with server_mod.app.test_request_context("/", base_url="http://interno.local"):
         assert server_mod.url_base() == "https://nexo.example"
 
