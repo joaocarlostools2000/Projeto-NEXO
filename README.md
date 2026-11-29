@@ -83,13 +83,13 @@ NEXO/
 ├── static/app.js          Aplicação web como ES Module
 ├── app/exportacao/comparacao.py Exportação de comparações em vários formatos
 ├── static/extra.js        Extensões da interface como ES Module
-├── static/js/             Módulos ES: core, api, state, session, filtros, charts, dashboard, transacoes, contas, simulador, config, relatorios, detalhe-conta, administracao, risco, cenarios, importacao e grafo
+├── static/js/             Módulos ES: core, api, state, session, filtros, charts, dashboard, transacoes, contas, simulador, config, relatorios, detalhe-conta, administracao, risco, cenarios, importacao, configuracoes-extra, seguranca-conta e grafo
 └── prototipo_original.html  Protótipo estático, mantido como referência
 ```
 
 Se a planilha mudar: `python exportar_excel.py` regenera os CSVs.
 
-O frontend usa ES Modules nativos sem npm/bundler. Os módulos em `static/js/` separam utilitários (`core.js`), cliente HTTP (`api.js`), estado (`state.js`), sessão/permissões (`session.js`), classificação (`filtros.js`), gráficos (`charts.js`), dashboard (`dashboard.js`), tabelas de transações (`transacoes.js`), contas (`contas.js`), simulador (`simulador.js`) configurações (`config.js`), relatórios (`relatorios.js`), detalhe de conta (`detalhe-conta.js`), administração (`administracao.js`), indicadores de risco (`risco.js`), cenários e comparação (`cenarios.js`), importação (`importacao.js`), além do renderizador de rede (`grafo.js`). A interface principal ainda contém telas legadas que continuam em processo de separação.
+O frontend usa ES Modules nativos sem npm/bundler. Os módulos em `static/js/` separam utilitários (`core.js`), cliente HTTP (`api.js`), estado (`state.js`), sessão/permissões (`session.js`), classificação (`filtros.js`), gráficos (`charts.js`), dashboard (`dashboard.js`), tabelas de transações (`transacoes.js`), contas (`contas.js`), simulador (`simulador.js`) configurações (`config.js`), relatórios (`relatorios.js`), detalhe de conta (`detalhe-conta.js`), administração (`administracao.js`), indicadores de risco (`risco.js`), cenários e comparação (`cenarios.js`), importação (`importacao.js`), configurações avançadas e backups (`configuracoes-extra.js`), segurança da conta (`seguranca-conta.js`), além do renderizador de rede (`grafo.js`). A interface principal ainda contém telas legadas que continuam em processo de separação.
 
 ## Navegação
 
