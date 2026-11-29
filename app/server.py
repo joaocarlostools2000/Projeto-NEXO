@@ -462,7 +462,6 @@ def api_resultados():
             }
     except ValueError as erro:
         return erro_auth(erro, 400)
-    dados.pop("matrizes", None)  # matrizes n×n são carregadas sob demanda em /api/matrizes
     return jsonify(dados)
 
 
