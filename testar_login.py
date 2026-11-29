@@ -53,6 +53,8 @@ c = cliente()
 assert c.get("/").status_code == 200  # página pública
 assert c.get("/app").status_code == 302 and "/login" in c.get("/app").headers["Location"]
 assert c.get("/api/resultados").status_code == 401
+assert c.get("/auth/google").status_code == 503  # login externo é opcional e exige credenciais
+assert c.post("/auth/google/concluir", headers=H, json={}).status_code == 400
 
 # ---- sem cabeçalho anti-CSRF o POST é recusado
 assert c.post("/auth/verificar", json={"documento": CPF_ANA}).status_code == 400
