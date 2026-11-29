@@ -180,7 +180,8 @@ def publico(linha):
     return {
         "id": linha["id"], "documento": mascarar(linha["documento"]),
         "tipo_documento": linha["tipo_documento"], "nome": linha["nome"],
-        "email": linha["email"], "cargo": cargo, "cargo_nome": CARGOS[cargo],
+        "email": linha["email"], "email_confirmado": bool(linha["email_confirmado"]),
+        "cargo": cargo, "cargo_nome": CARGOS[cargo],
         "ativo": bool(linha["ativo"]), "criado_em": para_texto(linha["criado_em"]),
         "ultimo_login": para_texto(linha["ultimo_login"]),
         "permissoes": sorted(p for p, cargos in PERMISSOES.items() if cargo in cargos),
@@ -201,10 +202,12 @@ def existe_cadastro(texto_documento):
     doc, tipo = validar_documento(texto_documento)
     linha = buscar_por_documento(doc)
     return {"documento": doc, "tipo": tipo, "cadastrado": linha is not None,
-            "ativo": bool(linha["ativo"]) if linha else None}
+            "ativo": bool(linha["ativo"]) if linha else None,
+            "email_confirmado": bool(linha["email_confirmado"]) if linha else None}
 
 
-def cadastrar(documento, nome, email, senha, confirmacao, cargo=CARGO_PADRAO):
+def cadastrar(documento, nome, email, senha, confirmacao, cargo=CARGO_PADRAO,
+              email_confirmado=True):
     doc, tipo = validar_documento(documento)
     nome = str(nome or "").strip()
     if len(nome) < 3:
@@ -218,9 +221,10 @@ def cadastrar(documento, nome, email, senha, confirmacao, cargo=CARGO_PADRAO):
     try:
         with conectar() as c:
             cursor = c.execute(
-                "INSERT INTO usuarios (documento, tipo_documento, nome, email, senha_hash, cargo, criado_em) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (doc, tipo, nome, email, generate_password_hash(senha), cargo, agora().isoformat()))
+                "INSERT INTO usuarios (documento, tipo_documento, nome, email, senha_hash, cargo, criado_em, email_confirmado) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (doc, tipo, nome, email, generate_password_hash(senha), cargo,
+                 agora().isoformat(), int(bool(email_confirmado)))
             uid = cursor.lastrowid
     except db.ErroIntegridade as erro:
         campo = "e-mail" if "email" in str(erro) else "CPF/CNPJ"
@@ -236,6 +240,8 @@ def autenticar(documento, senha, ip=None):
     if not linha["ativo"]:
         registrar("login_negado_inativo", doc, ip=ip)
         raise ErroAuth("Usuário desativado. Procure o administrador.")
+    if not linha["email_confirmado"]:
+        raise ErroAuth("Confirme seu e-mail antes de entrar. Você pode solicitar um novo link.")
     if linha["bloqueado_ate"] and para_data(linha["bloqueado_ate"]) > agora():
         raise ErroAuth(f"Muitas tentativas incorretas. Acesso bloqueado até "
                        f"{para_data(linha['bloqueado_ate']):%H:%M}.")
@@ -258,6 +264,72 @@ def autenticar(documento, senha, ip=None):
 
 def tem_permissao(usuario, permissao):
     return usuario is not None and usuario["cargo"] in PERMISSOES[permissao]
+
+
+# ---------------------------------------------------------------- confirmação de e-mail
+
+VALIDADE_CONFIRMACAO_HORAS = 24
+
+
+def criar_token_confirmacao(usuario_id):
+    """Cria token de uso único, armazenando apenas seu hash."""
+    linha = buscar_por_id(usuario_id)
+    if linha is None or not linha["ativo"] or linha["email_confirmado"]:
+        return None
+    token = secrets.token_urlsafe(32)
+    with conectar() as c:
+        ultimo = c.execute(
+            "SELECT MAX(criado_em) AS ultimo FROM tokens_confirmacao WHERE usuario_id = ?",
+            (usuario_id,)
+        ).fetchone()["ultimo"]
+        if ultimo and para_data(ultimo) > agora() - timedelta(seconds=60):
+            raise ErroAuth("Um e-mail de confirmação acabou de ser enviado. Aguarde 1 minuto.")
+        c.execute("UPDATE tokens_confirmacao SET usado = 1 WHERE usuario_id = ? AND usado = 0",
+                  (usuario_id,))
+        c.execute(
+            "INSERT INTO tokens_confirmacao (usuario_id, token_hash, expira_em, criado_em) VALUES (?, ?, ?, ?)",
+            (usuario_id, _hash_token(token),
+             (agora() + timedelta(hours=VALIDADE_CONFIRMACAO_HORAS)).isoformat(),
+             agora().isoformat())
+        )
+    return token
+
+
+def criar_token_confirmacao_documento(documento):
+    doc, _ = validar_documento(documento)
+    linha = buscar_por_documento(doc)
+    if linha is None or not linha["ativo"] or linha["email_confirmado"]:
+        return None, None
+    return linha, criar_token_confirmacao(linha["id"])
+
+
+def _token_confirmacao_valido(c, token):
+    linha = c.execute("SELECT * FROM tokens_confirmacao WHERE token_hash = ?",
+                      (_hash_token(token or ""),)).fetchone()
+    if linha is None or linha["usado"] or para_data(linha["expira_em"]) < agora():
+        raise ErroAuth("Link de confirmação inválido ou expirado. Solicite um novo.")
+    return linha
+
+
+def verificar_token_confirmacao(token):
+    with conectar() as c:
+        registro = _token_confirmacao_valido(c, token)
+        usuario = c.execute("SELECT * FROM usuarios WHERE id = ?", (registro["usuario_id"],)).fetchone()
+        if usuario is None or not usuario["ativo"]:
+            raise ErroAuth("Cadastro não encontrado ou desativado.")
+        return publico(usuario)
+
+
+def confirmar_email(token, ip=None):
+    with conectar() as c:
+        registro = _token_confirmacao_valido(c, token)
+        c.execute("UPDATE usuarios SET email_confirmado = 1 WHERE id = ?",
+                  (registro["usuario_id"],))
+        c.execute("UPDATE tokens_confirmacao SET usado = 1 WHERE id = ?", (registro["id"],))
+        usuario = c.execute("SELECT * FROM usuarios WHERE id = ?",
+                            (registro["usuario_id"],)).fetchone()
+    registrar("email_confirmado", usuario["documento"], ip=ip)
+    return publico(usuario)
 
 
 # ---------------------------------------------------------------- recuperação
