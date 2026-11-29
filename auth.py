@@ -37,6 +37,8 @@ PERMISSOES = {
     "simular":            {"administrador", "analista"},
     "configurar":         {"administrador", "analista"},
     "ver_auditoria":      {"administrador", "auditor"},
+    "investigar":         {"administrador", "analista"},
+    "administrar_regras": {"administrador"},
     "gerenciar_usuarios": {"administrador"},
 }
 

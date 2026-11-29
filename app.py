@@ -21,6 +21,9 @@ import auth
 import envio_email
 import db
 import main
+from nucleo.risco import avaliar_risco, validar_parametros, PARAMETROS_PADRAO, PARAMETROS_INFO
+from nucleo.bancario import (atribuir_instituicoes, avaliar_transacao,
+                             validar_regras, REGRAS_PADRAO)
 
 PASTA = Path(__file__).resolve().parent
 
@@ -52,6 +55,8 @@ except (db.ErroBanco, ValueError) as erro_inicial:
                      "Rode: python diagnostico.py") from erro_inicial
 FONTE_DADOS = db.descricao()
 simuladas = []  # linhas no formato do CSV de transações
+parametros_risco = None
+regras_bancarias = validar_regras()
 
 
 def linha_csv(t):
@@ -321,11 +326,20 @@ def api_nova_transacao():
         }
         while any(s["id_transacao"] == nova["id_transacao"] for s in simuladas):
             nova["id_transacao"] = f"S{int(nova['id_transacao'][1:]) + 1:04d}"
-        simuladas.append(nova)
         try:
+            instituicoes = atribuir_instituicoes(BASE_CONTAS, BASE_TRANSACOES + [
+                {**s, "de": s["conta_origem"], "para": s["conta_destino"],
+                 "tipo": s["tipo_transacao"]} for s in simuladas
+            ])
+            validacao_bancaria = avaliar_transacao(nova, BASE_CONTAS, instituicoes, regras_bancarias)
+            if not validacao_bancaria["valida"]:
+                return jsonify({"erro": "Transação bloqueada pelas regras bancárias simuladas.",
+                                "validacao_bancaria": validacao_bancaria}), 400
+            simuladas.append(nova)
             depois = resumo_contas(resultados())
         except ValueError as erro:
-            simuladas.pop()
+            if simuladas and simuladas[-1] is nova:
+                simuladas.pop()
             return jsonify({"erro": str(erro)}), 400
     impacto = []
     for id_conta, novo in depois.items():
@@ -335,7 +349,7 @@ def api_nova_transacao():
             impacto.append({"id": id_conta, "antes": velho, "depois": novo,
                             "delta_score": round(novo["score"] - velho["score"], 2)})
     impacto.sort(key=lambda x: -abs(x["delta_score"]))
-    return jsonify({"transacao": nova, "impacto": impacto}), 201
+    return jsonify({"transacao": nova, "impacto": impacto, "validacao_bancaria": validacao_bancaria}), 201
 
 
 @app.delete("/api/transacoes/<tid>")
@@ -355,6 +369,46 @@ def api_restaurar():
     with trava:
         simuladas.clear()
     return jsonify({"ok": True})
+
+
+@app.get("/api/risco")
+@exige("investigar")
+def api_risco():
+    with trava:
+        dados = resultados(dias_param())
+    return jsonify(avaliar_risco(dados, parametros_risco))
+
+
+@app.route("/api/parametros-risco", methods=["GET", "POST"])
+@exige("configurar")
+def api_parametros_risco():
+    global parametros_risco
+    if request.method == "GET":
+        return jsonify({"parametros": validar_parametros(parametros_risco),
+                        "padrao": PARAMETROS_PADRAO, "info": PARAMETROS_INFO})
+    try:
+        parametros_risco = validar_parametros({**(parametros_risco or {}), **corpo()})
+    except ValueError as erro:
+        return erro_auth(erro)
+    return jsonify({"parametros": parametros_risco})
+
+
+@app.get("/api/modalidades")
+@exige("consultar")
+def api_modalidades():
+    return jsonify({"regras": regras_bancarias, "padrao": REGRAS_PADRAO})
+
+
+@app.post("/api/modalidades/<regra>")
+@exige("administrar_regras")
+def api_alterar_modalidade(regra):
+    global regras_bancarias
+    try:
+        atualizada = validar_regras({regra: corpo().get("acao")})
+    except ValueError as erro:
+        return erro_auth(erro)
+    regras_bancarias[regra] = atualizada[regra]
+    return jsonify({"regra": regra, "configuracao": regras_bancarias[regra]})
 
 
 @app.get("/api/exportar")
