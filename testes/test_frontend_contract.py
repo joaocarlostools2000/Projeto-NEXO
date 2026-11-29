@@ -37,7 +37,7 @@ class TestContratoGrafoFrontend(unittest.TestCase):
             self.assertIn(termo, self.grafo)
 
     def test_modulos_extraidos_estao_integrados(self):
-        for modulo in ("relatorios.js", "detalhe-conta.js", "administracao.js", "cenarios.js"):
+        for modulo in ("relatorios.js", "detalhe-conta.js", "administracao.js", "cenarios.js", "importacao.js"):
             self.assertIn(f'./js/{modulo}', self.app)
         self.assertIn('const {usuarios, auditoria} = criarAdministracao', self.app)
         self.assertNotIn('const usuarios = (() => {', self.app)
@@ -54,6 +54,11 @@ class TestContratoGrafoFrontend(unittest.TestCase):
         cenarios = (RAIZ / "static" / "js" / "cenarios.js").read_text(encoding="utf-8")
         self.assertIn("export function criarCenarios", cenarios)
         self.assertIn("await carregar()", cenarios)
+        importacao = (RAIZ / "static" / "js" / "importacao.js").read_text(encoding="utf-8")
+        self.assertIn("export function criarImportacao", importacao)
+        self.assertIn("/api/importacao/previa", importacao)
+        self.assertIn("/api/importacao/confirmar", importacao)
+        self.assertIn("static/js/importacao.js", workflow)
 
     def test_versao_e_integridade_do_vendor(self):
         conteudo = self.vendor.read_bytes()
