@@ -310,6 +310,7 @@ def auth_verificar():
     if r["cadastrado"] and not r["ativo"]:
         return erro_auth("Usuário desativado. Procure o administrador.", 403)
     return jsonify({"cadastrado": r["cadastrado"], "tipo": r["tipo"],
+                    "email_confirmado": r["email_confirmado"],
                     "documento": auth.mascarar(r["documento"])})
 
 
@@ -328,13 +329,59 @@ def auth_entrar():
 def auth_cadastrar():
     d = corpo()
     try:
-        usuario = auth.cadastrar(d.get("documento"), d.get("nome"), d.get("email"),
-                                 d.get("senha", ""), d.get("confirmacao", ""))
+        usuario = auth.cadastrar(
+            d.get("documento"), d.get("nome"), d.get("email"),
+            d.get("senha", ""), d.get("confirmacao", ""), email_confirmado=False
+        )
+        token = auth.criar_token_confirmacao(usuario["id"])
+        link = f"{url_base()}/confirmar?token={token}"
+        envio_email.enviar_confirmacao(
+            usuario["email"], usuario["nome"], link, auth.VALIDADE_CONFIRMACAO_HORAS
+        )
     except auth.ErroAuth as erro:
-        return erro_auth(erro)
-    auth.registrar("cadastro", auth.somente_digitos(d.get("documento")), usuario["cargo"], request.remote_addr)
+        return erro_auth(erro, 429 if "Aguarde" in str(erro) else 400)
+    except envio_email.ErroEmail as erro:
+        auth.registrar("email_confirmacao_falhou", usuario["documento"], str(erro), request.remote_addr)
+        return erro_auth("Cadastro criado, mas o e-mail não pôde ser enviado. Use a opção de reenviar confirmação.", 503)
+    auth.registrar("cadastro_pendente_confirmacao", usuario["documento"], usuario["cargo"], request.remote_addr)
+    return jsonify({"confirmacao_pendente": True,
+                    "email": auth.mascarar_email(usuario["email"]),
+                    "validade_horas": auth.VALIDADE_CONFIRMACAO_HORAS}), 201
+
+
+@app.post("/auth/reenviar-confirmacao")
+def auth_reenviar_confirmacao():
+    d = corpo()
+    try:
+        linha, token = auth.criar_token_confirmacao_documento(d.get("documento"))
+        if linha is not None and token:
+            link = f"{url_base()}/confirmar?token={token}"
+            envio_email.enviar_confirmacao(
+                linha["email"], linha["nome"], link, auth.VALIDADE_CONFIRMACAO_HORAS
+            )
+            auth.registrar("confirmacao_reenviada", linha["documento"], ip=request.remote_addr)
+    except auth.ErroAuth as erro:
+        return erro_auth(erro, 429 if "Aguarde" in str(erro) else 400)
+    except envio_email.ErroEmail as erro:
+        auth.registrar("email_confirmacao_falhou", linha["documento"], str(erro), request.remote_addr)
+        return erro_auth("Não foi possível enviar o e-mail de confirmação.", 503)
+    return jsonify({"ok": True, "mensagem": "Se houver cadastro pendente, um novo link será enviado."})
+
+
+@app.get("/confirmar")
+def pagina_confirmar():
+    return render_template("confirmar.html")
+
+
+@app.post("/auth/confirmar")
+def auth_confirmar():
+    d = corpo()
+    try:
+        usuario = auth.confirmar_email(d.get("token"), request.remote_addr)
+    except auth.ErroAuth as erro:
+        return erro_auth(erro, 400)
     iniciar_sessao(usuario)
-    return jsonify({"usuario": usuario}), 201
+    return jsonify({"usuario": usuario})
 
 
 @app.post("/auth/esqueci")
