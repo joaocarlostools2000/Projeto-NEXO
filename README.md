@@ -1,8 +1,15 @@
 # NEXO — Ponto de Conexão · Simulador web (protótipo acadêmico)
 
-Aplicação web em Python que roda o backend matemático do NEXO sobre a base oficial
-(**40 contas, 160 transações**) e mostra o resultado no navegador: dashboard, grafo,
-matrizes, comunidades, ranking e um **simulador de novas transações** que recalcula tudo.
+Aplicação web em Python para análise estrutural de redes de transações, com motor matemático
+em NetworkX/NumPy, interface Flask e persistência SQLite ou MySQL/Aiven. A versão em refatoração
+preserva o cálculo legado de grafos, Louvain, análise espectral, centralidades e score, e amplia
+o sistema com priorização explicável de verificação humana, simulações, cenários, comparação,
+importação de bases e relatórios.
+
+> **Estado da refatoração:** o desenvolvimento acontece na branch `refatoracao/v1.0.1`.
+> A branch `main` permanece preservada. Não faça merge antes da aprovação dos testes e da revisão
+> final. Indicadores estruturais não detectam nem comprovam fraude; servem apenas para priorizar
+> a verificação humana.
 
 ## Instalação em 1 clique (computador sem Python)
 
@@ -81,13 +88,32 @@ Se a planilha mudar: `python exportar_excel.py` regenera os CSVs.
 | Transações | 160 transações com busca, filtros, paginação e detalhe |
 | Rede de transações | Grafo dirigido interativo (arrastar, zoom, cor por status/comunidade), padrões, comunidades Louvain, matrizes 40×40 (A, W, D, L, simétricas) e autovalores |
 | Contas em análise | Ranking pelo Score com filtros |
-| Detalhe da conta | Métricas, **composição do score**, entradas/saídas, volume semanal |
-| Simulador | Inserir transação → backend recalcula → tabela de impacto (score, ranking, comunidade, status) |
-| Relatórios | Relatório de rede, top contas, memorial de parâmetros, validação matemática, exportar JSON |
-| Arquitetura / Configurações | Fluxo do sistema, limiares, pesos, tema |
+| Detalhe da conta | Métricas, composição do score, entradas/saídas, volume semanal e histórico de verificação humana |
+| Simulador | Inserir transação → validação bancária simulada → recálculo e tabela de impacto; simulações persistidas por usuário |
+| Indicadores de risco | Dez regras explicáveis, evidências, pontuação configurável e aviso de verificação humana |\n| Cenários e comparação | Salvar/restaurar cenários por usuário e comparar análises por membros das comunidades |\n| Importação | Prévia de XLSX/CSV, mapeamento de colunas, anonimização e confirmação da troca da base |\n| Relatórios | PDF, XLSX, CSV, DOCX, PPTX e JSON, com gráficos e tabelas |
+| Arquitetura / Configurações | Fluxo do sistema, parâmetros de risco, preferências e modalidades bancárias fictícias |
 
 O filtro de período (7/15/30 dias/base completa) **recalcula as métricas no backend**
 apenas com as transações do período, contado a partir da data mais recente da base.
+
+## Novos módulos da refatoração
+
+- `nucleo/`: motor matemático, regras de risco, regras bancárias fictícias, comparação,
+  importação, relatórios estruturados e resolução de configurações.
+- `banco/`: conexão unificada, migrações versionadas, repositório, cache por assinatura SHA-256
+  e backups.
+- `app/`: servidor Flask e exportadores PDF/XLSX/CSV/DOCX/PPTX com importação sob demanda.
+- `static/extra.js`: telas complementares de risco, cenários, importação, preferências e
+  controles de sessão.
+- Matrizes (n × n) são servidas por `/api/matrizes` sob demanda; o retorno padrão de
+  `/api/resultados` não precisa carregar essas matrizes.
+
+### Limites atuais
+
+Esta branch ainda exige revisão funcional completa antes de produção. Integração Google OIDC,
+convites e confirmação de e-mail ainda não estão concluídos. A hospedagem Square Cloud e o
+MySQL/Aiven precisam ser configurados com credenciais próprias por variáveis de ambiente;
+segredos e certificados não devem ser enviados ao repositório.
 
 ## Banco de dados MySQL no Aiven
 
