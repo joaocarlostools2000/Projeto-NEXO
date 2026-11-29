@@ -77,7 +77,16 @@ try:
 except (db.ErroBanco, ValueError, RuntimeError) as erro_inicial:
     raise SystemExit(f"\n[ERRO] Não foi possível carregar a base ({db.descricao()}): {erro_inicial}\n"
                      "Rode: python diagnostico.py") from erro_inicial
-FONTE_DADOS = "Base importada · " + db.descricao() if BASE_IMPORTADA else db.descricao()
+def fonte_base_padrao():
+    """Identifica a planilha/CSV que alimenta a análise no modo local."""
+    if db.usando_mysql():
+        return db.descricao()
+    if main.PLANILHA_PADRAO.is_file():
+        return f"Planilha Excel ({main.PLANILHA_PADRAO.name}) · {db.descricao()}"
+    return f"CSVs locais · {db.descricao()}"
+
+
+FONTE_DADOS = f"Base importada · {db.descricao()}" if BASE_IMPORTADA else fonte_base_padrao()
 parametros_risco = validar_parametros(repositorio.carregar_parametros_risco())
 regras_bancarias = validar_regras(repositorio.carregar_regras_modalidade())
 
@@ -1241,9 +1250,9 @@ def api_base_demonstracao():
             repositorio.limpar_base_importada()
             BASE_CONTAS, BASE_TRANSACOES = main.carregar_dados()
             BASE_IMPORTADA = False
-            FONTE_DADOS = db.descricao()
+            FONTE_DADOS = fonte_base_padrao()
     except Exception as erro:
-        return erro_auth(f"Não foi possível restaurar a base demonstrativa: {erro}", 500)
+        return erro_auth(f"Não foi possível restaurar a planilha padrão: {erro}", 500)
     return jsonify({"ok": True, "contas": len(BASE_CONTAS),
                     "transacoes": len(BASE_TRANSACOES), "fonte": FONTE_DADOS})
 
