@@ -166,6 +166,35 @@ assert adm.patch(f"/api/usuarios/{ana['id']}", headers=H, json={"ativo": False})
 assert u.get("/api/resultados").status_code == 401
 assert adm.patch(f"/api/usuarios/{admin['id']}", headers=H, json={"cargo": "analista"}).status_code == 400
 assert adm.get("/api/usuarios").status_code == 200
+# ---- 8. convites administrativos: envio, cargo atribuído, uso único e revogação
+convite = adm.post("/api/convites", headers=H, json={
+    "email": "convidado@nexo.test", "cargo": "auditor"
+})
+assert convite.status_code == 201
+texto_convite = enviados[-1][1]
+token_convite = re.search(r"token=([\\w-]+)", texto_convite).group(1)
+consulta_convite = adm.get(f"/auth/convite?token={token_convite}")
+assert consulta_convite.status_code == 200 and consulta_convite.get_json()["cargo"] == "auditor"
+aceite = adm.post("/auth/convite/aceitar", headers=H, json={
+    "token": token_convite, "email": "convidado@nexo.test",
+    "documento": gerar_cpf("987654321"), "nome": "Convidado Auditor",
+    "senha": "Auditor123", "confirmacao": "Auditor123"
+})
+assert aceite.status_code == 201 and aceite.get_json()["usuario"]["cargo"] == "auditor"
+assert adm.post("/auth/convite/aceitar", headers=H, json={
+    "token": token_convite, "email": "convidado@nexo.test",
+    "documento": gerar_cpf("123123123"), "nome": "Outro Convidado",
+    "senha": "Auditor123", "confirmacao": "Auditor123"
+}).status_code == 400
+pendente = adm.post("/api/convites", headers=H, json={
+    "email": "revogar@nexo.test", "cargo": "visualizador"
+})
+assert pendente.status_code == 201
+lista_convites = adm.get("/api/convites").get_json()["convites"]
+id_pendente = next(x["id"] for x in lista_convites if x["email"] == "revogar@nexo.test")
+assert adm.delete(f"/api/convites/{id_pendente}", headers=H).status_code == 200
+assert adm.get("/api/convites").status_code == 200
+
 eventos = {e["evento"] for e in adm.get("/api/auditoria").get_json()["eventos"]}
 assert {"login", "login_falhou", "cadastro", "recuperacao_solicitada", "senha_redefinida",
         "usuario_alterado", "acesso_negado"} <= eventos
