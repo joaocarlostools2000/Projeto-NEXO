@@ -346,6 +346,45 @@ def api_resultados():
         return jsonify(resultados(dias_param()))
 
 
+@app.get("/api/matrizes")
+@exige("consultar")
+def api_matrizes():
+    with trava:
+        dados = resultados(dias_param())
+    return jsonify({"matrizes": dados["matrizes"],
+                    "espectral": dados["espectral"],
+                    "ordem_contas": dados["matrizes"]["ordem_contas"]})
+
+
+@app.post("/api/transacoes/validar")
+@exige("simular")
+def api_validar_transacao():
+    d = corpo()
+    candidata = {
+        "id_transacao": "PREVIA_NEXO",
+        "conta_origem": str(d.get("de", "")).strip().upper(),
+        "conta_destino": str(d.get("para", "")).strip().upper(),
+        "valor": str(d.get("valor", "")).replace(",", "."),
+        "data": str(d.get("data", "")),
+        "hora": str(d.get("hora", "")),
+        "tipo_transacao": str(d.get("tipo", "PIX")).strip() or "PIX",
+    }
+    try:
+        existentes = [linha_csv(t) for t in BASE_TRANSACOES] + simuladas_usuario()
+        _, validadas = main.validar_dados(BASE_CONTAS, existentes + [candidata])
+        transacao = validadas[-1]
+        instituicoes = atribuir_instituicoes(BASE_CONTAS, [
+            *BASE_TRANSACOES,
+            *[{"de": s["conta_origem"], "para": s["conta_destino"],
+               "tipo": s["tipo_transacao"]} for s in simuladas_usuario()]
+        ])
+        avaliacao = avaliar_transacao(transacao, BASE_CONTAS, instituicoes, regras_bancarias)
+    except (ValueError, KeyError, IndexError) as erro:
+        return erro_auth(erro, 400)
+    return jsonify({"transacao": candidata, "validacao_bancaria": avaliacao,
+                    "valida": avaliacao["valida"]})
+
+
 @app.post("/api/transacoes")
 @exige("simular")
 def api_nova_transacao():
