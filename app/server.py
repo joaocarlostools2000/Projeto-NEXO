@@ -25,6 +25,7 @@ import db
 from banco.migracoes import migrar
 from banco import repositorio
 import main
+from . import google_oidc
 from nucleo.risco import avaliar_risco, validar_parametros, PARAMETROS_PADRAO, PARAMETROS_INFO
 from nucleo.comparacao import comparar, compacto
 from nucleo.relatorio import relatorio_analise, relatorio_comparacao
@@ -444,6 +445,134 @@ def api_alterar_usuario(uid):
 def api_auditoria():
     return jsonify({"eventos": auth.listar_auditoria()})
 
+
+
+
+# ---------------------------------------------------------------- login Google (OpenID Connect + PKCE)
+
+@app.get("/auth/google")
+def auth_google():
+    try:
+        cfg = google_oidc.configuracao(PASTA)
+        redirect_uri = cfg["redirect_uri"] or url_for("auth_google_retorno", _external=True)
+        state = secrets.token_urlsafe(32)
+        nonce = secrets.token_urlsafe(32)
+        verifier = secrets.token_urlsafe(48)
+        session["google_oauth"] = {
+            "state": state, "nonce": nonce, "verifier": verifier,
+            "redirect_uri": redirect_uri,
+        }
+        return redirect(google_oidc.url_autorizacao(
+            cfg["client_id"], redirect_uri, state, nonce, verifier
+        ))
+    except google_oidc.GoogleOIDCError as erro:
+        return erro_auth(erro, 503)
+
+
+@app.get("/auth/google/retorno")
+def auth_google_retorno():
+    fluxo = session.pop("google_oauth", None)
+    if not fluxo or not secrets.compare_digest(
+        str(request.args.get("state", "")), str(fluxo.get("state", ""))
+    ):
+        return erro_auth("Sessão de autenticação Google inválida. Tente novamente.", 400)
+    if request.args.get("error"):
+        return erro_auth("O acesso pelo Google foi cancelado ou recusado.", 400)
+    try:
+        cfg = google_oidc.configuracao(PASTA)
+        token = google_oidc.trocar_codigo(
+            request.args.get("code", ""), fluxo["verifier"], cfg, fluxo["redirect_uri"]
+        )
+        identidade = google_oidc.validar_id_token(token, cfg["client_id"], fluxo["nonce"])
+        with db.conectar() as c:
+            vinculada = c.execute(
+                "SELECT usuario_id FROM identidades_google WHERE sub = ?",
+                (identidade["sub"],)
+            ).fetchone()
+            if vinculada:
+                linha = c.execute("SELECT * FROM usuarios WHERE id = ?",
+                                  (vinculada["usuario_id"],)).fetchone()
+                if linha is None or not linha["ativo"]:
+                    return erro_auth("A conta vinculada está desativada.", 403)
+                c.execute("UPDATE identidades_google SET email = ? WHERE sub = ?",
+                          (identidade["email"], identidade["sub"]))
+                usuario = auth.publico(linha)
+            else:
+                linha = c.execute("SELECT * FROM usuarios WHERE email = ?",
+                                  (identidade["email"],)).fetchone()
+                if linha:
+                    if not linha["ativo"]:
+                        return erro_auth("A conta vinculada está desativada.", 403)
+                    c.execute(
+                        "INSERT INTO identidades_google (usuario_id, sub, email, criado_em) VALUES (?, ?, ?, ?)",
+                        (linha["id"], identidade["sub"], identidade["email"],
+                         datetime.now().replace(microsecond=0).isoformat())
+                    )
+                    usuario = auth.publico(linha)
+                else:
+                    session["google_pendente"] = identidade
+                    return redirect(url_for("auth_google_pendente"))
+        iniciar_sessao(usuario)
+        auth.registrar("login_google", usuario["documento"], ip=request.remote_addr)
+        return redirect(url_for("aplicacao"))
+    except google_oidc.GoogleOIDCError as erro:
+        auth.registrar("login_google_falhou", None, str(erro), request.remote_addr)
+        return erro_auth(erro, 400)
+    except Exception:
+        auth.registrar("login_google_falhou", None, "Falha interna no vínculo Google.", request.remote_addr)
+        return erro_auth("Não foi possível concluir o login Google. Tente novamente.", 503)
+
+
+@app.get("/auth/google/pendente")
+def auth_google_pendente():
+    identidade = session.get("google_pendente")
+    if not identidade:
+        return redirect(url_for("pagina_login"))
+    return render_template("google_pendente.html", email=identidade["email"], nome=identidade["nome"])
+
+
+@app.post("/auth/google/concluir")
+def auth_google_concluir():
+    identidade = session.get("google_pendente")
+    if not identidade:
+        return erro_auth("Não há um cadastro Google pendente.", 400)
+    d = corpo()
+    try:
+        with db.conectar() as c:
+            vinculada = c.execute("SELECT usuario_id FROM identidades_google WHERE sub = ?",
+                                  (identidade["sub"],)).fetchone()
+            if vinculada:
+                linha = c.execute("SELECT * FROM usuarios WHERE id = ?",
+                                  (vinculada["usuario_id"],)).fetchone()
+                if linha is None or not linha["ativo"]:
+                    raise ValueError("A conta vinculada está desativada.")
+                usuario = auth.publico(linha)
+            else:
+                linha = c.execute("SELECT * FROM usuarios WHERE email = ?",
+                                  (identidade["email"],)).fetchone()
+                if linha:
+                    if not linha["ativo"]:
+                        raise ValueError("Já existe uma conta desativada com este e-mail.")
+                    usuario = auth.publico(linha)
+                else:
+                    senha_aleatoria = secrets.token_urlsafe(40)
+                    usuario = auth.cadastrar(
+                        d.get("documento"), d.get("nome") or identidade["nome"],
+                        identidade["email"], senha_aleatoria, senha_aleatoria
+                    )
+                c.execute(
+                    "INSERT INTO identidades_google (usuario_id, sub, email, criado_em) VALUES (?, ?, ?, ?)",
+                    (usuario["id"], identidade["sub"], identidade["email"],
+                     datetime.now().replace(microsecond=0).isoformat())
+                )
+        session.pop("google_pendente", None)
+        iniciar_sessao(usuario)
+        auth.registrar("cadastro_google", usuario["documento"], ip=request.remote_addr)
+        return jsonify({"usuario": usuario}), 201
+    except (ValueError, auth.ErroAuth) as erro:
+        return erro_auth(erro, 400)
+    except db.ErroIntegridade:
+        return erro_auth("Esta identidade Google já está vinculada a outra conta.", 409)
 
 
 # ---------------------------------------------------------------- convites de acesso
