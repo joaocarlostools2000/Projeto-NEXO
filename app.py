@@ -24,6 +24,7 @@ import main
 from nucleo.risco import avaliar_risco, validar_parametros, PARAMETROS_PADRAO, PARAMETROS_INFO
 from nucleo.bancario import (atribuir_instituicoes, avaliar_transacao,
                              validar_regras, REGRAS_PADRAO)
+from nucleo.importacao import prever_importacao, modelo_xlsx
 
 PASTA = Path(__file__).resolve().parent
 
@@ -409,6 +410,35 @@ def api_alterar_modalidade(regra):
         return erro_auth(erro)
     regras_bancarias[regra] = atualizada[regra]
     return jsonify({"regra": regra, "configuracao": regras_bancarias[regra]})
+
+
+@app.get("/api/importacao/modelo")
+@exige("importar_base")
+def api_importacao_modelo():
+    try:
+        conteudo = modelo_xlsx()
+    except ValueError as erro:
+        return erro_auth(erro, 503)
+    return Response(conteudo,
+                    mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": "attachment; filename=modelo_importacao_nexo.xlsx"})
+
+
+@app.post("/api/importacao/previa")
+@exige("importar_base")
+def api_importacao_previa():
+    arquivo = request.files.get("arquivo")
+    if arquivo is None:
+        return erro_auth("Envie o arquivo no campo 'arquivo'.")
+    try:
+        mapeamento = json.loads(request.form.get("mapeamento", "{}"))
+        if not isinstance(mapeamento, dict):
+            raise ValueError("Mapeamento precisa ser um objeto.")
+        mascarar = request.form.get("mascarar", "false").lower() in ("1", "true", "sim", "on")
+        previa = prever_importacao(arquivo.filename or "", arquivo.read(), mapeamento, mascarar)
+    except (ValueError, json.JSONDecodeError) as erro:
+        return erro_auth(erro)
+    return jsonify(previa), 200 if previa["valido"] else 422
 
 
 @app.get("/api/exportar")

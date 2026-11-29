@@ -39,6 +39,7 @@ PERMISSOES = {
     "ver_auditoria":      {"administrador", "auditor"},
     "investigar":         {"administrador", "analista"},
     "administrar_regras": {"administrador"},
+    "importar_base":      {"administrador"},
     "gerenciar_usuarios": {"administrador"},
 }
 
