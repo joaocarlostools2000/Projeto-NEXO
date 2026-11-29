@@ -108,12 +108,13 @@ apenas com as transações do período, contado a partir da data mais recente da
 - Matrizes (n × n) são servidas por `/api/matrizes` sob demanda; o retorno padrão de
   `/api/resultados` não precisa carregar essas matrizes.
 
-### Limites atuais
+### Estado da implementação
 
-Esta branch ainda exige revisão funcional completa antes de produção. Integração Google OIDC,
-convites e confirmação de e-mail ainda não estão concluídos. A hospedagem Square Cloud e o
-MySQL/Aiven precisam ser configurados com credenciais próprias por variáveis de ambiente;
-segredos e certificados não devem ser enviados ao repositório.
+A branch inclui login Google OIDC com PKCE (opcional), confirmação de e-mail para cadastros
+públicos, convites administrativos, backups com acesso restrito e exportação de comparação
+em PDF/XLSX/CSV/DOCX/PPTX/JSON. Esses fluxos exigem configuração própria de SMTP e, para
+Google, credenciais OAuth do projeto. A branch ainda precisa de execução completa dos testes,
+revisão funcional da interface e validação de implantação antes de produção.
 
 ## Banco de dados MySQL no Aiven
 
@@ -306,3 +307,11 @@ Administradores podem criar e baixar backups pela tela **Configurações** ou pe
 - `GET /api/backups/<nome>`: baixa um arquivo previamente criado.
 
 No modo SQLite, o backup utiliza a API de cópia do próprio SQLite. No modo MySQL, gera um dump SQL com estrutura e registros, usando uma transação consistente. Os arquivos ficam em `dados/backups/`, não são enviados ao Git e exigem permissão administrativa para download.
+
+
+### Confirmação de e-mail
+
+Novos cadastros públicos ficam pendentes até a confirmação do endereço. O link tem validade
+de 24 horas, uso único e token armazenado somente como hash. O sistema limita reenvios e
+registra os eventos na auditoria. Convites administrativos e e-mails Google já verificados
+são tratados como endereços confirmados.
