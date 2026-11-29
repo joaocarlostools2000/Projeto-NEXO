@@ -12,6 +12,7 @@ class TestContratoGrafoFrontend(unittest.TestCase):
         cls.html = (RAIZ / "templates" / "index.html").read_text(encoding="utf-8")
         cls.app = (RAIZ / "static" / "app.js").read_text(encoding="utf-8")
         cls.grafo = (RAIZ / "static" / "js" / "grafo.js").read_text(encoding="utf-8")
+        cls.rede = (RAIZ / "static" / "js" / "rede.js").read_text(encoding="utf-8")
         cls.vendor = RAIZ / "static" / "vendor" / "cytoscape" / "cytoscape.esm.min.mjs"
         cls.checksum = RAIZ / "static" / "vendor" / "cytoscape" / "cytoscape.esm.min.mjs.sha256"
 
@@ -26,8 +27,8 @@ class TestContratoGrafoFrontend(unittest.TestCase):
         self.assertIn('id="graph" role="img"', self.html)
 
     def test_dependencia_carregada_sob_demanda(self):
-        self.assertIn('await import("./js/grafo.js")', self.app)
-        self.assertIn('if(!grafo)return;', self.app)
+        self.assertIn('await import("./grafo.js")', self.rede)
+        self.assertIn('if(grafo) return grafo;', self.rede)
         self.assertIn('import("../vendor/cytoscape/cytoscape.esm.min.mjs")', self.grafo)
         self.assertIn('container.cy = cy', self.grafo)
 
@@ -75,6 +76,8 @@ class TestContratoGrafoFrontend(unittest.TestCase):
         arquitetura = (RAIZ / "static" / "js" / "arquitetura.js").read_text(encoding="utf-8")
         self.assertIn("export function criarArquitetura", arquitetura)
         self.assertIn("static/js/arquitetura.js", workflow)
+        self.assertIn("export function criarRede", self.rede)
+        self.assertIn("static/js/rede.js", workflow)
 
     def test_versao_e_integridade_do_vendor(self):
         conteudo = self.vendor.read_bytes()
