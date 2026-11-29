@@ -47,13 +47,14 @@ os.environ['NEXO_BANCO'] = 'local'   # testes usam CSV + SQLite temporário
 import db
 db.SQLITE = Path(tempfile.mkdtemp()) / 'teste.db'   # não toca em dados/nexo.db
 import auth
+from banco.migracoes import migrar
+from banco import repositorio
+auth.iniciar_banco()
+assert migrar() == 9 and migrar() == 9
 import app as simulador
 auth.cadastrar('52998224725', 'Analista Teste', 'analista@nexo.test', 'Senha123', 'Senha123', cargo='analista')
 cliente = simulador.app.test_client()
 H = {'X-Requested-With': 'NEXO'}
-from banco.migracoes import migrar
-from banco import repositorio
-assert migrar() == 9 and migrar() == 9
 repositorio.adicionar_transacao_simulada(999, {
     "id_transacao": "S0001", "conta_origem": "C001", "conta_destino": "C002",
     "valor": "12.50", "data": "2026-11-02", "hora": "10:30", "tipo_transacao": "PIX"
