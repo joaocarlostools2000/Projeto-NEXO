@@ -6,7 +6,6 @@ Transações simuladas são persistidas separadamente por usuário; a base ofici
 Usuários, cargos e recuperação de senha: auth.py (SQLite) + envio_email.py (SMTP).
 """
 
-import configparser
 import json
 import hashlib
 import math
@@ -54,7 +53,7 @@ def url_base():
 
 
 app = Flask(__name__, template_folder=str(PASTA / "templates"), static_folder=str(PASTA / "static"))
-cookie_seguro = os.environ.get("NEXO_COOKIE_SECURE", "").strip().lower() in {"1", "true", "yes", "on"}
+cookie_seguro = carregar_configuracao(PASTA).get("NEXO_COOKIE_SECURE", "").strip().lower() in {"1", "true", "yes", "on"}
 app.config.update(MAX_CONTENT_LENGTH=LIMITE_BYTES + 65536, SECRET_KEY=chave_secreta(), SESSION_COOKIE_HTTPONLY=True,
                   SESSION_COOKIE_SECURE=cookie_seguro, SESSION_COOKIE_SAMESITE="Lax",
                   PERMANENT_SESSION_LIFETIME=timedelta(hours=8))
