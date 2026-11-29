@@ -181,3 +181,59 @@ def salvar_preferencias(usuario_id: int, preferencias: dict) -> None:
             c.execute("DELETE FROM preferencias WHERE usuario_id = ? AND chave = ?", (usuario_id, chave))
             c.execute("INSERT INTO preferencias (usuario_id, chave, valor) VALUES (?, ?, ?)",
                       (usuario_id, chave, json.dumps(valor, ensure_ascii=False)))
+
+def carregar_base_importada():
+    with db.conectar() as c:
+        contas = c.execute("SELECT id_conta, tipo_titular, data_abertura FROM contas_importadas ORDER BY id_conta").fetchall()
+        transacoes = c.execute(
+            """SELECT id_transacao, conta_origem, conta_destino, valor, data, hora, tipo_transacao
+               FROM transacoes_importadas ORDER BY id_transacao"""
+        ).fetchall()
+    if not contas:
+        return None
+    contas = [dict(x) for x in contas]
+    transacoes = [{"id_transacao": x["id_transacao"], "conta_origem": x["conta_origem"],
+                   "conta_destino": x["conta_destino"], "valor": str(x["valor"]),
+                   "data": str(x["data"]), "hora": str(x["hora"])[:5],
+                   "tipo_transacao": x["tipo_transacao"]} for x in transacoes]
+    return contas, transacoes
+
+def substituir_base(contas: list[dict], transacoes: list[dict], usuario_id: int, nome_arquivo: str) -> None:
+    """Substitui a base importada e limpa artefatos derivados em uma transação."""
+    agora = _agora()
+    with db.conectar() as c:
+        for tabela in ("contas_importadas", "transacoes_importadas", "simulacao_transacoes",
+                       "simulacoes", "cenarios", "casos", "casos_historico", "analises_cache"):
+            c.execute(f"DELETE FROM {tabela}")
+        for conta in contas:
+            c.execute(
+                "INSERT INTO contas_importadas (id_conta, tipo_titular, data_abertura) VALUES (?, ?, ?)",
+                (conta["id_conta"], conta["tipo_titular"], conta["data_abertura"]),
+            )
+        for tx in transacoes:
+            c.execute(
+                """INSERT INTO transacoes_importadas
+                   (id_transacao, conta_origem, conta_destino, valor, data, hora, tipo_transacao)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (tx["id"], tx["de"], tx["para"], f"{tx['valor']:.2f}", tx["data"], tx["hora"], tx["tipo"]),
+            )
+        c.execute(
+            """INSERT INTO historico_importacoes
+               (nome_arquivo, usuario_id, quantidade_contas, quantidade_transacoes, criado_em)
+               VALUES (?, ?, ?, ?, ?)""",
+            (str(nome_arquivo)[:255], usuario_id, len(contas), len(transacoes), agora),
+        )
+
+def limpar_base_importada() -> None:
+    with db.conectar() as c:
+        for tabela in ("contas_importadas", "transacoes_importadas", "simulacao_transacoes",
+                       "simulacoes", "cenarios", "casos", "casos_historico", "analises_cache"):
+            c.execute(f"DELETE FROM {tabela}")
+
+def historico_importacoes() -> list[dict]:
+    with db.conectar() as c:
+        linhas = c.execute(
+            """SELECT id, nome_arquivo, quantidade_contas, quantidade_transacoes, criado_em
+               FROM historico_importacoes ORDER BY id DESC LIMIT 50"""
+        ).fetchall()
+    return [dict(x) for x in linhas]
