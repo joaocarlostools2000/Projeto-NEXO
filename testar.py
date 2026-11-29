@@ -101,6 +101,8 @@ assert comparacao['comparacao']['delta_transacoes'] == 1
 salvo = cliente.post('/api/cenarios', headers=H, json={'nome': 'Cenário de teste'})
 assert salvo.status_code == 201
 cenario_id = salvo.get_json()['id']
+comparacao_salva = cliente.get(f'/api/comparar?a=base&b={cenario_id}').get_json()
+assert comparacao_salva['comparacao']['delta_transacoes'] == 1
 assert cliente.get(f'/api/cenarios/{cenario_id}').get_json()['payload']['resultado']['dashboard']['total_transacoes'] == 161
 assert len(cliente.get('/api/cenarios').get_json()['cenarios']) == 1
 auth.cadastrar('11144477735', 'Outro Usuário', 'outro@nexo.test', 'Senha123', 'Senha123')
