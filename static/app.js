@@ -311,7 +311,7 @@ const contas = criarContas();
 /* ---------------------------------------------------------
    8. DETALHE DA CONTA
    --------------------------------------------------------- */
-const detalheConta = criarDetalheConta({estado, charts, fmtData, fmtBRL, fmtNum, esc, pill, api, ui});
+const detalheConta = criarDetalheConta({estado, charts, fmtData, fmtBRL, fmtNum, esc, pill, request: api, ui});
 
 /* ---------------------------------------------------------
    9. SIMULADOR
