@@ -141,10 +141,13 @@ def resumo_contas(dados):
 # ---------------------------------------------------------------- sessão e permissões
 
 def usuario_atual():
-    """Relê o usuário do banco a cada pedido: mudança de cargo ou desativação vale na hora."""
+    """Relê usuário e versão da sessão a cada pedido."""
     uid = session.get("uid")
     usuario = auth.publico(auth.buscar_por_id(uid)) if uid else None
     if usuario and not usuario["ativo"]:
+        session.clear()
+        return None
+    if usuario and session.get("versao") != auth.versao_sessao(uid):
         session.clear()
         return None
     return usuario
@@ -181,6 +184,7 @@ def iniciar_sessao(usuario):
     session.clear()
     session.permanent = True
     session["uid"] = usuario["id"]
+    session["versao"] = auth.versao_sessao(usuario["id"])
 
 
 def corpo():
@@ -290,6 +294,37 @@ def auth_redefinir():
     except auth.ErroAuth as erro:
         return erro_auth(erro)
     session.clear()
+    return jsonify({"ok": True})
+
+
+@app.post("/auth/alterar-senha")
+def auth_alterar_senha():
+    usuario = usuario_atual()
+    if usuario is None:
+        return erro_auth("Sessão expirada. Faça login novamente.", 401)
+    d = corpo()
+    try:
+        atualizado = auth.alterar_senha(
+            usuario["id"], d.get("senha_atual", ""), d.get("nova_senha", ""),
+            d.get("confirmacao", ""), request.remote_addr
+        )
+    except auth.ErroAuth as erro:
+        return erro_auth(erro)
+    session.clear()
+    session.permanent = True
+    session["uid"] = atualizado["id"]
+    session["versao"] = auth.versao_sessao(atualizado["id"])
+    return jsonify({"ok": True})
+
+
+@app.post("/auth/encerrar-sessoes")
+def auth_encerrar_sessoes():
+    usuario = usuario_atual()
+    if usuario is None:
+        return erro_auth("Sessão expirada. Faça login novamente.", 401)
+    nova_versao = auth.invalidar_sessoes(usuario["id"])
+    session["versao"] = nova_versao
+    auth.registrar("sessoes_encerradas", usuario["documento"], ip=request.remote_addr)
     return jsonify({"ok": True})
 
 
