@@ -1,3 +1,5 @@
+import "./app.js";
+
 /* NEXO — módulos complementares de risco, cenários e importação. */
 (function(){
 "use strict";
