@@ -214,11 +214,32 @@ document.querySelector("#prefModal [data-pref-padrao]").addEventListener("click"
   const value=$(id).classList.contains("on");
   api("/api/preferencias",{method:"PUT",body:JSON.stringify({preferencias:{[key]:value}})}).catch(()=>{});
 }));
+async function carregarBackups(){
+  const card=$("cardBackups");
+  if(!N.pode("gerenciar_usuarios")){card.hidden=true;return;}
+  card.hidden=false;
+  try{
+    const r=await api("/api/backups");
+    $("backupsBody").innerHTML=r.backups.map(b=>'<tr><td>'+esc(b.nome)+'</td><td>'+fmtHora(b.criado_em)+'</td><td>'+Math.max(1,Math.round(b.tamanho_bytes/1024))+' KB</td><td><a class="btn ghost sm" href="/api/backups/'+encodeURIComponent(b.nome)+'">Baixar</a></td></tr>').join("")||'<tr><td colspan="4" class="empty">Nenhum backup criado.</td></tr>';
+    $("backupErro").textContent="";
+  }catch(e){$("backupErro").textContent=e.message;}
+}
+$("btnCriarBackup").addEventListener("click",async()=>{
+  const botao=$("btnCriarBackup");
+  botao.disabled=true;$("backupErro").textContent="";
+  try{
+    const r=await api("/api/backups",{method:"POST",body:"{}"});
+    await carregarBackups();
+    N.ui.toast("Backup criado com sucesso.");
+    location.href="/api/backups/"+encodeURIComponent(r.nome);
+  }catch(e){$("backupErro").textContent=e.message;}
+  finally{botao.disabled=false;}
+});
 window.addEventListener("nexo:page",e=>{
   if(e.detail==="risco")carregarRisco();
   if(e.detail==="historico")carregarCenarios();
   if(e.detail==="importacao"){carregarBase();carregarHistoricoImportacoes();}
-  if(e.detail==="config")carregarConfiguracoes();
+  if(e.detail==="config"){carregarConfiguracoes();carregarBackups();}
 });
 
 $("btnPrefs").addEventListener("click",()=>N.irPara("config"));
