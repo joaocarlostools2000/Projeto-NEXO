@@ -6,6 +6,7 @@ from nucleo.bancario import atribuir_instituicoes, avaliar_transacao, validar_re
 from nucleo.comparacao import comparar, compacto
 from nucleo.configuracao import carregar_configuracao, modo_banco
 from nucleo.importacao import prever_importacao, LIMITE_BYTES
+from nucleo.relatorio import relatorio_analise, relatorio_comparacao, AVISO_METODOLOGICO
 from nucleo.risco import avaliar_risco, validar_parametros
 
 class TesteNucleo(unittest.TestCase):
@@ -61,6 +62,16 @@ class TesteNucleo(unittest.TestCase):
         self.assertEqual(resultado["contas_comparadas"], 4)
         self.assertEqual(resultado["delta_transacoes"], 1)
         self.assertEqual(compacto(resultado)["contas_comparadas"], 4)
+
+    def test_relatorios_estruturados_e_aviso(self):
+        risco = avaliar_risco(self.resultado)
+        rel = relatorio_analise(self.resultado, risco)
+        self.assertEqual(rel["tipo"], "analise")
+        self.assertTrue(any(b["tipo"] == "tabela" for b in rel["blocos"]))
+        self.assertIn("não detectam nem comprovam fraude", rel["aviso"])
+        comp = comparar(self.resultado, self.resultado)
+        self.assertEqual(relatorio_comparacao(comp)["tipo"], "comparacao")
+        self.assertTrue(AVISO_METODOLOGICO)
 
     def test_validacao_de_parametros(self):
         self.assertEqual(validar_parametros({"fan_in_min": 4})["fan_in_min"], 4)
