@@ -51,6 +51,22 @@ import app as simulador
 auth.cadastrar('52998224725', 'Analista Teste', 'analista@nexo.test', 'Senha123', 'Senha123', cargo='analista')
 cliente = simulador.app.test_client()
 H = {'X-Requested-With': 'NEXO'}
+from banco.migracoes import migrar
+from banco import repositorio
+assert migrar() == 8 and migrar() == 8
+repositorio.adicionar_transacao_simulada(999, {
+    "id_transacao": "S0001", "conta_origem": "C001", "conta_destino": "C002",
+    "valor": "12.50", "data": "2026-11-02", "hora": "10:30", "tipo_transacao": "PIX"
+})
+assert repositorio.listar_transacoes_simuladas(999)[0]["id_transacao"] == "S0001"
+assert repositorio.remover_transacao_simulada(999, "S0001")
+cenario_id = repositorio.salvar_cenario(999, "Teste", {"valor": 42})
+assert repositorio.buscar_cenario(999, cenario_id)["payload"]["valor"] == 42
+assert repositorio.excluir_cenario(999, cenario_id)
+repositorio.registrar_caso("C001", "em_verificacao", "Revisar fluxo da conta", "Analista")
+assert repositorio.historico_caso("C001")[0]["situacao"] == "em_verificacao"
+repositorio.salvar_cache("a" * 64, {"resultado": "ok"})
+assert repositorio.obter_cache("a" * 64)["resultado"] == "ok"
 assert cliente.post('/auth/entrar', headers=H, json={'documento': '52998224725', 'senha': 'Senha123'}).status_code == 200
 base = cliente.get('/api/resultados').get_json()
 assert base['dashboard']['total_transacoes'] == 160
