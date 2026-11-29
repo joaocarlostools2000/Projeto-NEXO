@@ -22,11 +22,12 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
       - name: Verificar sintaxe
-        run: python -m compileall -q main.py nucleo app banco app.py auth.py db.py
+        run: python -m compileall -q main.py nucleo app banco app.py auth.py db.py envio_email.py criar_admin.py testar.py testar_login.py testes
       - name: Verificar JavaScript do frontend
         run: |
           node --check static/app.js
           node --check static/extra.js
+          node --check static/login.js
       - name: Testes unitários dos módulos puros
         run: python -m unittest discover -s testes -v
       - name: Testes de motor e API
