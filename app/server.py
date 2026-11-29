@@ -724,7 +724,26 @@ def api_relatorio():
     risco = avaliar_risco(dados, parametros_risco)
     if tipo == "comparacao":
         base = main.calcular(BASE_CONTAS, BASE_TRANSACOES)
-        comparacao = comparar(base, dados)
+        atual = dados
+        def resolver(ident):
+            if ident == "base":
+                return base
+            if ident == "atual":
+                return atual
+            try:
+                numero = int(ident)
+            except ValueError:
+                raise ValueError("Cenário de comparação inválido.")
+            salvo = repositorio.buscar_cenario(session["uid"], numero)
+            if salvo is None:
+                raise ValueError("Cenário salvo não encontrado para este usuário.")
+            return salvo["payload"]["resultado"]
+        try:
+            a = resolver(request.args.get("a", "base"))
+            b = resolver(request.args.get("b", "atual"))
+            comparacao = comparar(a, b)
+        except (ValueError, KeyError) as erro:
+            return erro_auth(erro, 400)
         relatorio = relatorio_comparacao(comparacao)
         if formato != "json":
             return erro_auth("A exportação de comparação está disponível em JSON nesta etapa.", 400)
