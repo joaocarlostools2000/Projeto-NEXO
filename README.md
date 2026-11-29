@@ -55,14 +55,16 @@ No Linux Mint o comando pode ser `python3`. Para parar o servidor: `Ctrl+C`.
 ```
 NEXO/
 ├── app.py                 Servidor Flask: site, login + API JSON (simulador)
+├── app/google_oidc.py     Login Google OIDC com PKCE e validação de token
 ├── auth.py                Usuários, CPF/CNPJ, senhas, cargos, tokens e auditoria
 ├── db.py                  Conexão: MySQL/Aiven (SSL) ou SQLite local; esquemas das tabelas
+├── banco/backup.py        Backup consistente SQLite/MySQL
 ├── migrar_mysql.py        Cria o banco no MySQL e exporta contas, transações e usuários
 ├── testar_mysql.py        Teste de integração no MySQL (banco temporário)
-├── envio_email.py         Envio SMTP do e-mail de recuperação
+├── envio_email.py         Envio SMTP de confirmação e recuperação de senha
 ├── criar_admin.py         Cria/promove o administrador
 ├── config.exemplo.ini     Modelo de configuração (copiar para config.ini)
-├── testar_login.py        Testes do login e permissões
+├── testar_login.py        Testes de login, confirmação, convites, backups e permissões
 ├── main.py                Backend matemático (grafos, matrizes, Louvain, espectral, score)
 ├── exportar_excel.py      Exporta o Excel para dados/*.csv
 ├── testar.py              Testes do backend e da API
@@ -71,14 +73,23 @@ NEXO/
 │   ├── contas.csv                  40 contas
 │   └── transacoes.csv              160 transações
 │   └── nexo.db                     usuários (criado automaticamente)
-├── templates/index.html   Estrutura das telas (mesma do protótipo)
-├── templates/login.html   Login, cadastro, esqueci a senha, redefinir
-├── static/style.css       Visual do protótipo
-├── static/app.js          Telas, grafo, gráficos e navegação (consome a API)
+├── templates/inicio.html  Página pública de apresentação
+├── templates/index.html   Aplicação protegida e telas de análise
+├── templates/login.html   Login, cadastro, confirmação e recuperação
+├── templates/confirmar.html Confirmação do endereço de e-mail
+├── templates/convite.html Aceite de convite administrativo
+├── templates/google_pendente.html Cadastro inicial via Google
+├── static/style.css       Estilos da interface
+├── static/app.js          Aplicação web como ES Module
+├── app/exportacao/comparacao.py Exportação de comparações em vários formatos
+├── static/extra.js        Extensões da interface como ES Module
+├── static/js/             Módulos ES: core, api, state e session
 └── prototipo_original.html  Protótipo estático, mantido como referência
 ```
 
 Se a planilha mudar: `python exportar_excel.py` regenera os CSVs.
+
+O frontend usa ES Modules nativos sem npm/bundler. Os módulos compartilhados atuais em `static/js/` separam utilitários (`core.js`), cliente HTTP (`api.js`), estado (`state.js`) e sessão/permissões (`session.js`). A migração das telas legadas para módulos menores continua em andamento.
 
 ## Navegação
 
