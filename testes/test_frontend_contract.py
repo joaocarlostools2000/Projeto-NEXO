@@ -36,6 +36,21 @@ class TestContratoGrafoFrontend(unittest.TestCase):
                       'desenharMinimapa', 'target-arrow-shape'):
             self.assertIn(termo, self.grafo)
 
+    def test_modulos_extraidos_estao_integrados(self):
+        for modulo in ("relatorios.js", "detalhe-conta.js", "administracao.js"):
+            self.assertIn(f'./js/{modulo}', self.app)
+        self.assertIn('const {usuarios, auditoria} = criarAdministracao', self.app)
+        self.assertNotIn('const usuarios = (() => {', self.app)
+        extra = (RAIZ / "static" / "extra.js").read_text(encoding="utf-8")
+        risco = (RAIZ / "static" / "js" / "risco.js").read_text(encoding="utf-8")
+        self.assertIn('import {criarRisco}', extra)
+        self.assertIn('risco.carregar()', extra)
+        self.assertIn('export function criarRisco', risco)
+        self.assertIn('if(!pode("investigar"))', risco)
+        workflow = (RAIZ / ".github" / "workflows" / "testes.yml").read_text(encoding="utf-8")
+        self.assertIn("static/js/administracao.js", workflow)
+        self.assertIn("static/js/risco.js", workflow)
+
     def test_versao_e_integridade_do_vendor(self):
         conteudo = self.vendor.read_bytes()
         self.assertIn(b'Gh.version="3.34.4"', conteudo)
