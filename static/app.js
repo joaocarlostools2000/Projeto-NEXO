@@ -6,6 +6,7 @@ import {esc, fmtBRL, fmtNum, fmtData, paraData, classeStatus, pill,
 import {criarApi} from "./js/api.js";
 import {estado} from "./js/state.js";
 import {criarSessao, PERMISSAO_PAGINA} from "./js/session.js";
+import {classificarDados} from "./js/filtros.js";
 
 const NEXO = (() => {
 "use strict";
@@ -32,19 +33,6 @@ const api = criarApi({
 
 const {pode, carregarUsuario} = criarSessao({api, estado, el});
 
-/* status das contas pelos limiares atuais; transações herdam a maior nota das duas contas */
-function classificar(){
-  const {analise, alta} = estado.limiares;
-  estado.dados.contas.forEach(c => {
-    c.status = c.score >= alta ? "Alta relevância" : c.score >= analise ? "Em análise"
-             : c.score >= analise*0.66 ? "Revisar" : "Normal";
-  });
-  estado.dados.transacoes.forEach(t => {
-    const nota = Math.max(estado.porId[t.de].score, estado.porId[t.para].score);
-    t.status = nota >= alta ? "Alta relevância" : nota >= analise ? "Em análise" : "Normal";
-  });
-}
-
 async function carregar(){
   const dados = await api(`/api/resultados?dias=${estado.periodo}`);
   estado.dados = dados;
@@ -53,7 +41,7 @@ async function carregar(){
   estado.porId = Object.fromEntries(dados.contas.map(c=>[c.id,c]));
   const ref = paraData(dados.simulacao.data_referencia);
   dados.transacoes.forEach(t => { t.dias = Math.round((ref - paraData(t.data))/86400000); });
-  classificar();
+  classificarDados(estado);
   el("sysStatus").textContent = `Backend Python conectado · ${dados.simulacao.transacoes_simuladas} simulada(s)`;
   el("baseLabel").textContent = `referência ${fmtData(dados.simulacao.data_referencia)} · ${dados.dashboard.total_contas} contas`;
   renderTudo();
