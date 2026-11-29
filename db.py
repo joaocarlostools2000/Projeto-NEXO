@@ -64,7 +64,7 @@ def usando_mysql():
 
 def descricao():
     c = config_mysql()
-    return f"MySQL {c['host']}:{c['porta']}/{c['banco']}" if c else "SQLite local + CSV"
+    return f"MySQL {c['host']}:{c['porta']}/{c['banco']}" if c else "SQLite local"
 
 
 def conectar_mysql(com_banco=True):
