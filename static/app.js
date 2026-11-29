@@ -463,15 +463,22 @@ const rede = (() => {
     if(grafo){grafo.configurar({corPor,focoCom,paleta,rotulos:mostrarRotulos});grafo.atualizar();}
     if(el("redeTabs").querySelector("button[data-tab='matriz'].active"))matrizes();
   }
-  async function redesenhar(){
+  async function abrir(){
     interacoes();
     await garantirGrafo();
     if(!estado.dados)return;
     grafo.configurar({corPor,focoCom,paleta,rotulos:mostrarRotulos});
+    grafo.cy.resize();
     grafo.atualizar();
   }
+  function redesenhar(){
+    if(!grafo)return;
+    grafo.configurar({corPor,focoCom,paleta,rotulos:mostrarRotulos});
+    grafo.cy.resize();
+    grafo.ajustar();
+  }
   function rotulos(v){mostrarRotulos=!!v;if(grafo)grafo.configurar({rotulos:mostrarRotulos});}
-  return {atualizar,redesenhar,rotulos};
+  return {atualizar,abrir,redesenhar,rotulos};
 
 })();
 
@@ -1017,7 +1024,7 @@ function irPara(pagina, param){
   el("pageTitle").textContent = titulos[pagina];
   document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active", b.dataset.page===pagina));
   if(pagina==="conta" && estado.porId[param]) detalheConta.render(param);
-  if(pagina==="rede") rede.redesenhar();
+  if(pagina==="rede") rede.abrir();
   el("sidebar").classList.remove("open");
   const hash = pagina==="conta" ? `#conta/${param}` : `#${pagina}`;
   if(location.hash !== hash) history.pushState(null, "", hash);
