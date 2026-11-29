@@ -59,6 +59,7 @@ with patch.object(servidor, "carregar_configuracao", return_value={"NEXO_URL_BAS
 
 # ---- página protegida sem login → redireciona para /login
 c = cliente()
+assert c.get("/health").get_json() == {"status": "ok", "servico": "nexo"}
 assert c.get("/").status_code == 200  # página pública
 assert c.get("/app").status_code == 302 and "/login" in c.get("/app").headers["Location"]
 assert c.get("/api/resultados").status_code == 401
