@@ -10,6 +10,7 @@ import configparser
 import json
 import hashlib
 import math
+import os
 import secrets
 import threading
 from datetime import date, datetime, timedelta
@@ -32,6 +33,7 @@ from nucleo.relatorio import relatorio_analise, relatorio_comparacao
 from nucleo.bancario import (atribuir_instituicoes, avaliar_transacao,
                              validar_regras, REGRAS_PADRAO)
 from nucleo.importacao import prever_importacao, modelo_xlsx, LIMITE_BYTES
+from nucleo.configuracao import carregar_configuracao
 
 PASTA = Path(__file__).resolve().parents[1]
 
@@ -39,20 +41,23 @@ PASTA = Path(__file__).resolve().parents[1]
 def chave_secreta():
     """Chave das sessões: gerada uma vez e guardada fora do código."""
     arquivo = PASTA / "dados" / ".chave_secreta"
+    arquivo.parent.mkdir(parents=True, exist_ok=True)
     if not arquivo.exists():
-        arquivo.write_text(secrets.token_hex(32))
+        arquivo.write_text(secrets.token_hex(32), encoding="utf-8")
     return arquivo.read_text().strip()
 
 
 def url_base():
-    cfg = configparser.ConfigParser()
-    cfg.read(PASTA / "config.ini", encoding="utf-8")
-    return cfg.get("app", "url_base", fallback=request.host_url).rstrip("/")
+    cfg = carregar_configuracao(PASTA)
+    base = cfg.get("NEXO_URL_BASE") or cfg.get("URL_BASE") or request.host_url
+    return base.strip().rstrip("/")
 
 
 app = Flask(__name__, template_folder=str(PASTA / "templates"), static_folder=str(PASTA / "static"))
+cookie_seguro = os.environ.get("NEXO_COOKIE_SECURE", "").strip().lower() in {"1", "true", "yes", "on"}
 app.config.update(MAX_CONTENT_LENGTH=LIMITE_BYTES + 65536, SECRET_KEY=chave_secreta(), SESSION_COOKIE_HTTPONLY=True,
-                  SESSION_COOKIE_SAMESITE="Lax", PERMANENT_SESSION_LIFETIME=timedelta(hours=8))
+                  SESSION_COOKIE_SECURE=cookie_seguro, SESSION_COOKIE_SAMESITE="Lax",
+                  PERMANENT_SESSION_LIFETIME=timedelta(hours=8))
 trava = threading.Lock()
 
 BASE_IMPORTADA = False
