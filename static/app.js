@@ -1126,7 +1126,7 @@ const usuarios = (() => {
 const auditoria = (() => {
   const nomes = {login:"Login", logout:"Logout", login_falhou:"Senha incorreta", login_negado_inativo:"Login de usuário desativado",
     cadastro:"Novo cadastro", recuperacao_solicitada:"Recuperação solicitada", senha_redefinida:"Senha redefinida",
-    email_falhou:"Falha no envio de e-mail", login_google:"Login com Google", cadastro_google:"Cadastro com Google", login_google_falhou:"Falha no login Google", convite_criado:"Convite criado", convite_aceito:"Convite aceito", convite_revogado:"Convite revogado", convite_email_falhou:"Falha no envio de convite", usuario_alterado:"Usuário alterado", acesso_negado:"Acesso negado", admin_criado:"Administrador criado"};
+    email_falhou:"Falha no envio de e-mail", login_google:"Login com Google", cadastro_google:"Cadastro com Google", login_google_falhou:"Falha no login Google", backup_criado:"Backup criado", convite_criado:"Convite criado", convite_aceito:"Convite aceito", convite_revogado:"Convite revogado", convite_email_falhou:"Falha no envio de convite", usuario_alterado:"Usuário alterado", acesso_negado:"Acesso negado", admin_criado:"Administrador criado"};
   const alerta = new Set(["login_falhou","login_negado_inativo","email_falhou","login_google_falhou","convite_email_falhou","acesso_negado"]);
   async function carregar(){
     if(!pode("ver_auditoria")) return;
