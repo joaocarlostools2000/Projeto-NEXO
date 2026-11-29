@@ -18,6 +18,7 @@ import auth
 import app as servidor  # noqa: E402  (importa depois de trocar o banco)
 from app.server import BASE_CONTAS  # noqa: E402
 import envio_email      # noqa: E402
+from banco import backup as modulo_backup  # noqa: E402
 
 auth.iniciar_banco()
 H = {"X-Requested-With": "NEXO"}
@@ -171,6 +172,19 @@ assert adm.patch(f"/api/usuarios/{ana['id']}", headers=H, json={"ativo": False})
 assert u.get("/api/resultados").status_code == 401
 assert adm.patch(f"/api/usuarios/{admin['id']}", headers=H, json={"cargo": "analista"}).status_code == 400
 assert adm.get("/api/usuarios").status_code == 200
+# ---- backup local protegido por permissão administrativa
+pasta_backup_teste = Path(tempfile.mkdtemp()) / "backups"
+modulo_backup.PASTA_BACKUPS = pasta_backup_teste
+assert c.get("/api/backups").status_code == 403
+criado_backup = adm.post("/api/backups", headers=H, json={})
+assert criado_backup.status_code == 201
+nome_backup = criado_backup.get_json()["nome"]
+assert nome_backup.endswith(".db")
+assert adm.get("/api/backups").get_json()["backups"][0]["nome"] == nome_backup
+download_backup = adm.get(f"/api/backups/{nome_backup}")
+assert download_backup.status_code == 200 and len(download_backup.data) > 100
+assert adm.get("/api/backups/nome-invalido.db").status_code == 400
+
 # ---- 8. convites administrativos: envio, cargo atribuído, uso único e revogação
 convite = adm.post("/api/convites", headers=H, json={
     "email": "convidado@nexo.test", "cargo": "auditor"
