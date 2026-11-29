@@ -55,7 +55,8 @@ async function api(url, opcoes={}){
 /* ---- permissões do usuário logado (a API também verifica cada pedido) ---- */
 const pode = permissao => !!estado.usuario?.permissoes.includes(permissao);
 const PERMISSAO_PAGINA = {simulador:"simular", relatorios:"relatorios", config:"configurar",
-                          usuarios:"gerenciar_usuarios", auditoria:"ver_auditoria"};
+                          usuarios:"gerenciar_usuarios", auditoria:"ver_auditoria",
+                          risco:"investigar", historico:"simular", importacao:"importar_base"};
 const iniciais = nome => nome.split(/\s+/).filter(Boolean).map(p=>p[0]).slice(0,2).join("").toUpperCase();
 
 async function carregarUsuario(){
@@ -1060,6 +1061,7 @@ const auditoria = (() => {
 const titulos = {
   dashboard:"Visão geral", transacoes:"Transações", rede:"Rede de transações",
   contas:"Contas em análise", conta:"Detalhes da conta", simulador:"Simulador de transações",
+  risco:"Indicadores de risco", historico:"Cenários e comparação", importacao:"Importar base",
   relatorios:"Relatórios", arquitetura:"Arquitetura do sistema", config:"Configurações",
   usuarios:"Usuários e cargos", auditoria:"Auditoria de acessos"
 };
@@ -1073,6 +1075,7 @@ function irPara(pagina, param){
   }
   if(pagina==="usuarios") usuarios.carregar();
   if(pagina==="auditoria") auditoria.carregar();
+  window.dispatchEvent(new CustomEvent("nexo:page", {detail: pagina}));
   document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
   el("page-"+pagina).classList.add("active");
   el("pageTitle").textContent = titulos[pagina];
@@ -1142,5 +1145,7 @@ async function init(){
 }
 
 document.addEventListener("DOMContentLoaded", init);
-return {ui, irPara, estado};
+window.NEXO_RECARREGAR = carregar;
+window.NEXO = {ui, irPara, estado, api, pode, fmtBRL, fmtNum, esc, carregar};
+return window.NEXO;
 })();
