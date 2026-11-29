@@ -53,7 +53,7 @@ cliente = simulador.app.test_client()
 H = {'X-Requested-With': 'NEXO'}
 from banco.migracoes import migrar
 from banco import repositorio
-assert migrar() == 8 and migrar() == 8
+assert migrar() == 9 and migrar() == 9
 repositorio.adicionar_transacao_simulada(999, {
     "id_transacao": "S0001", "conta_origem": "C001", "conta_destino": "C002",
     "valor": "12.50", "data": "2026-11-02", "hora": "10:30", "tipo_transacao": "PIX"
