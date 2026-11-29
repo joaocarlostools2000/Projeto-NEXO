@@ -343,6 +343,15 @@
       <!-- ---------- RELATÓRIOS ---------- -->
       <section class="page" id="page-relatorios">
         <div class="grid g2" id="reportGrid"></div>
+        <div class="card mt" id="relExportar"><div class="card-head"><div><h3>Exportar relatório</h3><p>Arquivos gerados pelo backend, com tabelas e gráficos editáveis quando suportado</p></div></div>
+          <div class="card-body filters">
+            <button class="btn ghost" data-formato="pdf">PDF</button>
+            <button class="btn ghost" data-formato="xlsx">Excel</button>
+            <button class="btn ghost" data-formato="csv">CSV (ZIP)</button>
+            <button class="btn ghost" data-formato="docx">Word</button>
+            <button class="btn ghost" data-formato="pptx">PowerPoint</button>
+            <button class="btn ghost" data-formato="json">JSON</button>
+          </div></div>
         <div class="note mt">Os relatórios usam os resultados atuais do backend (inclui transações simuladas e o período selecionado). O JSON completo pode ser baixado para integração com Power BI.</div>
       </section>
 
