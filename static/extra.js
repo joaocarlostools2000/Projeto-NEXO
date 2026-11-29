@@ -217,7 +217,7 @@ $("btnCriarBackup").addEventListener("click",async()=>{
   finally{botao.disabled=false;}
 });
 window.addEventListener("nexo:page",e=>{
-  if(e.detail==="risco")carregarRisco();
+  if(e.detail==="risco")risco.carregar();
   if(e.detail==="historico")carregarCenarios();
   if(e.detail==="importacao"){carregarBase();carregarHistoricoImportacoes();}
   if(e.detail==="config"){carregarConfiguracoes();carregarBackups();}
