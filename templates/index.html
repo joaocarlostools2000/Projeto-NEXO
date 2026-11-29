@@ -149,9 +149,13 @@
           <div class="filters" style="margin-bottom:10px">
             <div class="field"><label for="corPor">Colorir nós por</label><select id="corPor"><option value="status">Status</option><option value="com">Comunidade (Louvain)</option></select></div>
             <div class="field"><label for="focoCom">Destacar comunidade</label><select id="focoCom"></select></div>
+            <div class="field"><label for="paleta">Paleta de cores</label><select id="paleta"><option value="padrao">Padrão</option><option value="daltonismo">Acessível a daltonismo</option></select></div>
+            <div class="field"><label for="buscaConta">Localizar conta</label><input id="buscaConta" type="search" placeholder="Ex.: C001"></div>
           </div>
           <div class="graph-shell">
-            <svg id="graph" viewBox="0 0 1000 620" role="img" aria-label="Grafo de transações entre contas"></svg>
+            <div id="graph" role="img" aria-label="Grafo interativo de transações entre contas"></div>
+            <div id="minimapa" aria-label="Visão geral da rede"><canvas width="180" height="110"></canvas></div>
+            <div id="grafoInfo" class="graph-info" aria-live="polite">Selecione uma conta para ver seus detalhes.</div>
             <div class="graph-tools">
               <button id="zIn" title="Aproximar">+</button>
               <button id="zOut" title="Afastar">−</button>
