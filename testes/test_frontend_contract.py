@@ -1,0 +1,48 @@
+"""Contratos estáticos da integração do grafo e dos módulos frontend."""
+import hashlib
+import unittest
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[1]
+
+
+class TestContratoGrafoFrontend(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = (RAIZ / "templates" / "index.html").read_text(encoding="utf-8")
+        cls.app = (RAIZ / "static" / "app.js").read_text(encoding="utf-8")
+        cls.grafo = (RAIZ / "static" / "js" / "grafo.js").read_text(encoding="utf-8")
+        cls.vendor = RAIZ / "static" / "vendor" / "cytoscape" / "cytoscape.esm.min.mjs"
+        cls.checksum = RAIZ / "static" / "vendor" / "cytoscape" / "cytoscape.esm.min.mjs.sha256"
+
+    def test_controles_e_seletores_publicos(self):
+        for seletor in (
+            'id="graph"', 'id="buscaConta"', 'id="grafoInfo"', 'id="minimapa"',
+            'id="corPor"', 'id="paleta"', 'id="focoCom"', 'id="legenda"',
+            'id="zIn"', 'id="zOut"', 'id="zFit"',
+        ):
+            self.assertIn(seletor, self.html)
+        self.assertIn("<canvas", self.html)
+        self.assertIn('id="graph" role="img"', self.html)
+
+    def test_dependencia_carregada_sob_demanda(self):
+        self.assertIn('await import("./js/grafo.js")', self.app)
+        self.assertIn('if(!grafo)return;', self.app)
+        self.assertIn('import("../vendor/cytoscape/cytoscape.esm.min.mjs")', self.grafo)
+        self.assertIn('container.cy = cy', self.grafo)
+
+    def test_paleta_formas_e_interacoes(self):
+        for termo in ('daltonismo', 'ellipse', 'triangle', 'hexagon', 'dragfree',
+                      'desenharMinimapa', 'target-arrow-shape'):
+            self.assertIn(termo, self.grafo)
+
+    def test_versao_e_integridade_do_vendor(self):
+        conteudo = self.vendor.read_bytes()
+        self.assertIn(b'Gh.version="3.34.4"', conteudo)
+        esperado = self.checksum.read_text(encoding="utf-8").split()[0]
+        obtido = hashlib.sha256(conteudo).hexdigest()
+        self.assertEqual(obtido, esperado)
+
+
+if __name__ == "__main__":
+    unittest.main()
