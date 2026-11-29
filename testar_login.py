@@ -8,6 +8,7 @@ import re
 import io
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 import os
 os.environ['NEXO_BANCO'] = 'local'   # testes usam CSV + SQLite temporário
@@ -16,7 +17,7 @@ import db
 db.SQLITE = Path(tempfile.mkdtemp()) / "teste.db"
 import auth
 import app as servidor  # noqa: E402  (importa depois de trocar o banco)
-from app.server import BASE_CONTAS  # noqa: E402
+from app.server import BASE_CONTAS, google_oidc  # noqa: E402
 import envio_email      # noqa: E402
 from banco import backup as modulo_backup  # noqa: E402
 
@@ -54,7 +55,8 @@ c = cliente()
 assert c.get("/").status_code == 200  # página pública
 assert c.get("/app").status_code == 302 and "/login" in c.get("/app").headers["Location"]
 assert c.get("/api/resultados").status_code == 401
-assert c.get("/auth/google").status_code == 503  # login externo é opcional e exige credenciais
+with patch.object(google_oidc, "configuracao", side_effect=google_oidc.GoogleOIDCError("sem credenciais")):
+    assert c.get("/auth/google").status_code == 503
 assert c.post("/auth/google/concluir", headers=H, json={}).status_code == 400
 
 # ---- sem cabeçalho anti-CSRF o POST é recusado
