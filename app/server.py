@@ -1214,9 +1214,15 @@ def api_relatorio():
         except (ValueError, KeyError) as erro:
             return erro_auth(erro, 400)
         relatorio = relatorio_comparacao(comparacao)
-        if formato != "json":
-            return erro_auth("A exportação de comparação está disponível em JSON nesta etapa.", 400)
-        return jsonify({"relatorio": relatorio, "comparacao": comparacao})
+        if formato == "json":
+            return jsonify({"relatorio": relatorio, "comparacao": comparacao})
+        try:
+            from app.exportacao.comparacao import gerar_comparacao
+            conteudo, mime, ext = gerar_comparacao(comparacao, formato)
+        except (ValueError, RuntimeError) as erro:
+            return erro_auth(erro, 503 if isinstance(erro, RuntimeError) else 400)
+        return Response(conteudo, mimetype=mime,
+                        headers={"Content-Disposition": f"attachment; filename=nexo_comparacao.{ext}"})
     relatorio = relatorio_analise(dados, risco)
     if formato == "json":
         return jsonify({"relatorio": relatorio, "dados": dados, "risco": risco})
