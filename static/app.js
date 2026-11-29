@@ -860,7 +860,7 @@ const config = (() => {
       estado.limiares.alta = Math.max(+el("thrB").value, +el("thrA").value+5);
       el("thrAOut").textContent = estado.limiares.analise;
       el("thrBOut").textContent = estado.limiares.alta;
-      classificar();
+      classificarDados(estado);
       dashboard.render(); contas.render(); transacoes.render(); rede.redesenhar();
     };
     el("thrA").addEventListener("input", aplicar);
