@@ -23,6 +23,7 @@ import db
 import main
 from nucleo.risco import avaliar_risco, validar_parametros, PARAMETROS_PADRAO, PARAMETROS_INFO
 from nucleo.comparacao import comparar, compacto
+from nucleo.relatorio import relatorio_analise, relatorio_comparacao
 from nucleo.bancario import (atribuir_instituicoes, avaliar_transacao,
                              validar_regras, REGRAS_PADRAO)
 from nucleo.importacao import prever_importacao, modelo_xlsx, LIMITE_BYTES
@@ -461,6 +462,47 @@ def api_importacao_previa():
     except (ValueError, json.JSONDecodeError) as erro:
         return erro_auth(erro)
     return jsonify(previa), 200 if previa["valido"] else 422
+
+
+@app.get("/api/relatorio")
+@exige("exportar")
+def api_relatorio():
+    tipo = request.args.get("tipo", "analise").lower()
+    formato = request.args.get("formato", "pdf").lower()
+    if tipo not in {"analise", "comparacao"}:
+        return erro_auth("Tipo de relatório inválido.", 400)
+    if formato not in {"pdf", "xlsx", "csv", "docx", "pptx", "json"}:
+        return erro_auth("Formato não suportado.", 400)
+    with trava:
+        dados = resultados(dias_param())
+    risco = avaliar_risco(dados, parametros_risco)
+    if tipo == "comparacao":
+        base = main.calcular(BASE_CONTAS, BASE_TRANSACOES)
+        comparacao = comparar(base, dados)
+        relatorio = relatorio_comparacao(comparacao)
+        if formato != "json":
+            return erro_auth("A exportação de comparação está disponível em JSON nesta etapa.", 400)
+        return jsonify({"relatorio": relatorio, "comparacao": comparacao})
+    relatorio = relatorio_analise(dados, risco)
+    if formato == "json":
+        return jsonify({"relatorio": relatorio, "dados": dados, "risco": risco})
+    if formato == "pdf":
+        from app.exportacao.pdf import gerar_pdf
+        conteudo, mime, ext = gerar_pdf(dados, risco), "application/pdf", "pdf"
+    elif formato == "xlsx":
+        from app.exportacao.excel import gerar_excel
+        conteudo, mime, ext = gerar_excel(dados, risco), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"
+    elif formato == "csv":
+        from app.exportacao.csv_zip import gerar_csv_zip
+        conteudo, mime, ext = gerar_csv_zip(dados, risco), "application/zip", "zip"
+    elif formato == "docx":
+        from app.exportacao.word import gerar_word
+        conteudo, mime, ext = gerar_word(dados, risco), "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx"
+    else:
+        from app.exportacao.powerpoint import gerar_powerpoint
+        conteudo, mime, ext = gerar_powerpoint(dados, risco), "application/vnd.openxmlformats-officedocument.presentationml.presentation", "pptx"
+    return Response(conteudo, mimetype=mime,
+                    headers={"Content-Disposition": f"attachment; filename=nexo_relatorio.{ext}"})
 
 
 @app.get("/api/exportar")
