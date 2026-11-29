@@ -1,8 +1,13 @@
+Flask>=3.0,<4
+Werkzeug>=3.0,<4
 networkx>=3.2,<4
 numpy>=1.26,<3
-flask>=3.0,<4
 openpyxl>=3.1,<4
 PyMySQL>=1.1,<2
 cryptography>=42
-
-gunicorn>=22
+python-dotenv>=1.0,<2
+reportlab>=4.1,<6
+XlsxWriter>=3.1,<4
+python-docx>=1.1,<2
+python-pptx>=1.0,<2
+gunicorn>=22,<24

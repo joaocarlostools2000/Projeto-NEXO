@@ -1,0 +1,66 @@
+name: Testes do NEXO
+
+on:
+  push:
+    branches: ["main", "refatoracao/v1.0.1"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obter código
+        uses: actions/checkout@v4
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - name: Instalar dependências
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Verificar sintaxe
+        run: python -m compileall -q main.py nucleo app banco app.py auth.py db.py envio_email.py criar_admin.py testar.py testar_login.py testes
+      - name: Verificar JavaScript do frontend
+        run: |
+          node --input-type=module --check < static/js/core.js
+          node --input-type=module --check < static/js/api.js
+          node --input-type=module --check < static/js/state.js
+          node --input-type=module --check < static/js/session.js
+          node --input-type=module --check < static/js/filtros.js
+          node --input-type=module --check < static/js/grafo.js
+          node --input-type=module --check < static/js/charts.js
+          node --input-type=module --check < static/js/dashboard.js
+          node --input-type=module --check < static/js/transacoes.js
+          node --input-type=module --check < static/js/contas.js
+          node --input-type=module --check < static/js/simulador.js
+          node --input-type=module --check < static/js/config.js
+          node --input-type=module --check < static/js/relatorios.js
+          node --input-type=module --check < static/js/detalhe-conta.js
+          node --input-type=module --check < static/js/administracao.js
+          node --input-type=module --check < static/js/risco.js
+          node --input-type=module --check < static/js/cenarios.js
+          node --input-type=module --check < static/js/importacao.js
+          node --input-type=module --check < static/js/configuracoes-extra.js
+          node --input-type=module --check < static/js/seguranca-conta.js
+          node --input-type=module --check < static/js/arquitetura.js
+          node --input-type=module --check < static/js/rede.js
+          node --input-type=module --check < static/vendor/cytoscape/cytoscape.esm.min.mjs
+          grep -q 'Gh.version="3.34.4"' static/vendor/cytoscape/cytoscape.esm.min.mjs
+          sha256sum static/vendor/cytoscape/cytoscape.esm.min.mjs
+          (cd static/vendor/cytoscape && sha256sum --check cytoscape.esm.min.mjs.sha256)
+          node --input-type=module --check < static/app.js
+          node --input-type=module --check < static/extra.js
+          node --input-type=module --check < static/login.js
+      - name: Testes unitários dos módulos puros
+        run: python -m unittest discover -s testes -v
+      - name: Testes de motor e API
+        env:
+          NEXO_BANCO: local
+        run: python testar.py
+      - name: Testes de autenticação e permissões
+        env:
+          NEXO_BANCO: local
+        run: python testar_login.py

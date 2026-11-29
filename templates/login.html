@@ -87,6 +87,15 @@
         <p class="rodape">Novos cadastros entram como <b>Visualizador</b>. O administrador pode alterar o cargo.</p>
       </form>
 
+      <!-- Confirmação de e-mail -->
+      <form class="etapa" id="etapa-confirmacao" novalidate hidden>
+        <button type="button" class="voltar" data-ir="documento">← Voltar</button>
+        <h3>Confirme seu e-mail</h3>
+        <p class="sub" id="confMensagem">Seu cadastro precisa ser confirmado antes do primeiro acesso.</p>
+        <button class="btn largo" type="submit">Reenviar link de confirmação</button>
+        <p class="rodape">O link enviado por e-mail é válido por 24 horas e só pode ser usado uma vez.</p>
+      </form>
+
       <!-- 4. Esqueci minha senha -->
       <form class="etapa" id="etapa-esqueci" novalidate hidden>
         <button type="button" class="voltar" data-ir="documento">← Voltar ao login</button>
@@ -110,10 +119,17 @@
         <button type="button" class="link" data-ir="documento">Ir para o login</button>
       </form>
 
+      {% if google_disponivel %}
+      <div class="login-google" style="margin-top:18px;text-align:center">
+        <a class="btn largo" href="{{ url_for('auth_google') }}" style="display:block;text-decoration:none;background:#fff;color:#24364b;border:1px solid #d8e0ea">
+          Continuar com Google
+        </a>
+      </div>
+      {% endif %}
       <div class="msg-erro" id="erro" role="alert" hidden></div>
     </div>
   </main>
 </div>
-<script src="{{ url_for('static', filename='login.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='login.js') }}"></script>
 </body>
 </html>

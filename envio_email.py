@@ -21,20 +21,36 @@ class ErroEmail(RuntimeError):
 
 
 def configuracao():
+    from nucleo.configuracao import carregar_configuracao
+    valores = carregar_configuracao(PASTA)
     cfg = configparser.ConfigParser()
     cfg.read(CONFIG, encoding="utf-8")
-    if not cfg.has_section("smtp") or not cfg.get("smtp", "host", fallback="").strip():
-        raise ErroEmail("Envio de e-mail não configurado. Preencha a seção [smtp] do config.ini.")
-    s = cfg["smtp"]
-    return {
-        "host": s.get("host").strip(),
-        "porta": s.getint("porta", 587),
-        "seguranca": s.get("seguranca", "starttls").strip().lower(),  # starttls | ssl | nenhuma
-        "usuario": s.get("usuario", "").strip(),
-        "senha": s.get("senha", ""),
-        "remetente": s.get("remetente", "").strip() or s.get("usuario", "").strip(),
-    }
+    ini = cfg["smtp"] if cfg.has_section("smtp") else {}
 
+    def obter(chave_env, chave_ini, padrao=""):
+        valor = valores.get(chave_env)
+        if valor is not None and str(valor).strip():
+            return str(valor).strip()
+        return ini.get(chave_ini, padrao).strip()
+
+    host = obter("SMTP_HOST", "host")
+    if not host:
+        raise ErroEmail("Envio de e-mail não configurado. Preencha SMTP_HOST no .env ou a seção [smtp] do config.ini.")
+    try:
+        porta = int(obter("SMTP_PORT", "porta", "587"))
+    except ValueError as erro:
+        raise ErroEmail("SMTP_PORT precisa ser um número inteiro.") from erro
+    if not 1 <= porta <= 65535:
+        raise ErroEmail("SMTP_PORT deve estar entre 1 e 65535.")
+    usuario = obter("SMTP_USER", "usuario")
+    return {
+        "host": host,
+        "porta": porta,
+        "seguranca": obter("SMTP_SECURITY", "seguranca", "starttls").lower(),
+        "usuario": usuario,
+        "senha": obter("SMTP_PASSWORD", "senha"),
+        "remetente": obter("SMTP_FROM", "remetente") or usuario,
+    }
 
 def enviar(destino, assunto, texto, html=None):
     c = configuracao()
@@ -87,3 +103,21 @@ if __name__ == "__main__":
     except ErroEmail as erro:
         print(erro)
         raise SystemExit(1) from erro
+
+
+def enviar_confirmacao(destino, nome, link, validade_horas=24):
+    """Envia o link de confirmação de endereço de e-mail."""
+    nome_html = html_lib.escape(nome)
+    link_html = html_lib.escape(link, quote=True)
+    texto = (f"Olá, {nome}.\n\nConfirme seu endereço de e-mail para ativar seu acesso ao NEXO.\n"
+             f"O link é válido por {validade_horas} horas e pode ser usado uma única vez:\n\n"
+             f"{link}\n\nSe você não solicitou o cadastro, ignore esta mensagem.")
+    html = f"""<div style="font-family:Arial,sans-serif;max-width:520px;color:#16202E">
+      <div style="background:#0B1F3A;color:#fff;padding:18px 22px;border-radius:10px 10px 0 0;font-size:20px;letter-spacing:.14em;font-weight:700">NEXO</div>
+      <div style="border:1px solid #E1E7EF;border-top:0;padding:22px;border-radius:0 0 10px 10px">
+        <p>Olá, <b>{nome_html}</b>.</p>
+        <p>Confirme seu endereço de e-mail para ativar seu acesso ao NEXO.</p>
+        <p style="text-align:center;margin:26px 0"><a href="{link_html}" style="background:#1B5FA8;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600">Confirmar e-mail</a></p>
+        <p style="font-size:13px;color:#4A5A6E">O link vale por {validade_horas} horas e só pode ser usado uma vez.</p>
+      </div></div>"""
+    enviar(destino, "NEXO — Confirme seu e-mail", texto, html)

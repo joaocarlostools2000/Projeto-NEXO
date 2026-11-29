@@ -5,8 +5,10 @@ Usa um banco temporário (não toca em dados/nexo.db) e captura o e-mail
 em vez de enviá-lo pelo SMTP.
 """
 import re
+import io
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 import os
 os.environ['NEXO_BANCO'] = 'local'   # testes usam CSV + SQLite temporário
@@ -15,7 +17,10 @@ import db
 db.SQLITE = Path(tempfile.mkdtemp()) / "teste.db"
 import auth
 import app as servidor  # noqa: E402  (importa depois de trocar o banco)
+from app.server import BASE_CONTAS, google_oidc  # noqa: E402
+import app.server as server_mod  # noqa: E402
 import envio_email      # noqa: E402
+from banco import backup as modulo_backup  # noqa: E402
 
 auth.iniciar_banco()
 H = {"X-Requested-With": "NEXO"}
@@ -45,11 +50,23 @@ admin = auth.cadastrar(CPF_ADMIN, "Admin Teste", "admin@nexo.test", "Senha123", 
 def cliente():
     return servidor.app.test_client()
 
+# ---- configuração de produção: segredo estável e URL pública dos e-mails
+with patch.object(server_mod, "carregar_configuracao", return_value={"NEXO_SECRET_KEY": "s" * 48}):
+    assert server_mod.chave_secreta() == "s" * 48
+with patch.object(server_mod, "carregar_configuracao", return_value={"NEXO_URL_BASE": "https://nexo.example/"}):
+    with server_mod.app.test_request_context("/", base_url="http://interno.local"):
+        assert server_mod.url_base() == "https://nexo.example"
+
 
 # ---- página protegida sem login → redireciona para /login
 c = cliente()
-assert c.get("/").status_code == 302 and "/login" in c.get("/").headers["Location"]
+assert c.get("/health").get_json() == {"status": "ok", "servico": "nexo"}
+assert c.get("/").status_code == 200  # página pública
+assert c.get("/app").status_code == 302 and "/login" in c.get("/app").headers["Location"]
 assert c.get("/api/resultados").status_code == 401
+with patch.object(google_oidc, "configuracao", side_effect=google_oidc.GoogleOIDCError("sem credenciais")):
+    assert c.get("/auth/google").status_code == 503
+assert c.post("/auth/google/concluir", headers=H, json={}).status_code == 400
 
 # ---- sem cabeçalho anti-CSRF o POST é recusado
 assert c.post("/auth/verificar", json={"documento": CPF_ANA}).status_code == 400
@@ -57,7 +74,7 @@ assert c.post("/auth/verificar", json={"documento": CPF_ANA}).status_code == 400
 # ---- 1. CPF/CNPJ inválido e não cadastrado
 assert c.post("/auth/verificar", json={"documento": "123"}, headers=H).status_code == 400
 r = c.post("/auth/verificar", json={"documento": CNPJ}, headers=H).get_json()
-assert r == {"cadastrado": False, "tipo": "CNPJ", "documento": "11.222.333/0001-81"}
+assert r == {"cadastrado": False, "tipo": "CNPJ", "documento": "11.222.333/0001-81", "email_confirmado": None}
 
 # ---- 2. cadastro (sempre Visualizador) com validações
 ruim = c.post("/auth/cadastrar", headers=H, json={"documento": CNPJ, "nome": "Empresa X", "email": "x@x.com",
@@ -66,8 +83,19 @@ assert ruim.status_code == 400 and "8 caracteres" in ruim.get_json()["erro"]
 r = c.post("/auth/cadastrar", headers=H, json={"documento": "11.222.333/0001-81", "nome": "Empresa X Ltda",
                                                "email": "contato@empresa.test", "senha": "Empresa2026",
                                                "confirmacao": "Empresa2026", "cargo": "administrador"})
-assert r.status_code == 201 and r.get_json()["usuario"]["cargo"] == "visualizador"  # cargo do pedido é ignorado
-assert c.get("/").status_code == 200                                                  # já entra logado
+assert r.status_code == 201 and r.get_json()["confirmacao_pendente"] is True
+assert c.get("/").status_code == 200
+assert c.get("/app").status_code == 302
+verificacao_pendente = c.post("/auth/verificar", headers=H, json={"documento": CNPJ}).get_json()
+assert verificacao_pendente["email_confirmado"] is False
+assert c.get("/confirmar").status_code == 200
+assert c.post("/auth/reenviar-confirmacao", headers=H, json={"documento": CNPJ}).status_code == 429
+assert c.post("/auth/entrar", headers=H, json={"documento": CNPJ, "senha": "Empresa2026"}).status_code == 401
+token_confirmacao = re.search(r"/confirmar\?token=([\w-]+)", enviados[-1][1]).group(1)
+confirmado = c.post("/auth/confirmar", headers=H, json={"token": token_confirmacao})
+assert confirmado.status_code == 200 and confirmado.get_json()["usuario"]["email_confirmado"] is True
+assert c.post("/auth/confirmar", headers=H, json={"token": token_confirmacao}).status_code == 400
+assert c.get("/app").status_code == 200
 dup = c.post("/auth/cadastrar", headers=H, json={"documento": CNPJ, "nome": "Outra", "email": "o@o.com",
                                                  "senha": "Senha123", "confirmacao": "Senha123"})
 assert dup.status_code == 400 and "Já existe" in dup.get_json()["erro"]
@@ -77,6 +105,8 @@ assert c.get("/api/resultados").status_code == 200
 assert c.get("/api/exportar").status_code == 403
 assert c.post("/api/transacoes", headers=H, json={}).status_code == 403
 assert c.get("/api/usuarios").status_code == 403
+assert c.get("/api/convites").status_code == 403
+assert c.get("/api/backups").status_code == 403
 assert c.post("/auth/sair", headers=H).status_code == 200
 assert c.get("/api/resultados").status_code == 401
 
@@ -111,12 +141,51 @@ c.post("/auth/sair", headers=H)
 # ---- 6. administrador: promove a Analista, que passa a simular; desativa e o acesso cai na hora
 adm = cliente()
 assert adm.post("/auth/entrar", headers=H, json={"documento": CPF_ADMIN, "senha": "Senha123"}).status_code == 200
+assert adm.get("/api/importacao/modelo").status_code == 200
+matrizes = adm.get("/api/matrizes")
+assert matrizes.status_code == 200 and "L_simetrica" in matrizes.get_json()["matrizes"]
+contas_api = adm.get("/api/contas?pagina=1&limite=5")
+assert contas_api.status_code == 200 and len(contas_api.get_json()["contas"]) == 5
+assert contas_api.get_json()["paginacao"]["total"] == 40
+detalhe_conta = adm.get("/api/contas/C001")
+assert detalhe_conta.status_code == 200 and detalhe_conta.get_json()["conta"]["id"] == "C001"
+transacoes_api = adm.get("/api/transacoes?pagina=1&limite=10")
+assert transacoes_api.status_code == 200 and len(transacoes_api.get_json()["transacoes"]) == 10
+recorte = adm.get("/api/transacoes?inicio=2026-11-01&fim=2026-11-30&min=0")
+assert recorte.status_code == 200
+risco_recortado = adm.get("/api/risco?inicio=2026-11-01&fim=2026-11-30")
+assert risco_recortado.status_code == 200 and "contas" in risco_recortado.get_json()
+assert adm.get("/api/resultados?inicio=2026-11-01&fim=2026-11-30").status_code == 200
+assert adm.get("/api/transacoes?inicio=2026-12-31&fim=2026-01-01").status_code == 400
+origem = BASE_CONTAS[0]["id_conta"]
+destino = BASE_CONTAS[1]["id_conta"]
+validacao = adm.post("/api/transacoes/validar", headers=H, json={
+    "de": origem, "para": destino, "valor": "25,50",
+    "data": "2026-11-02", "hora": "10:30", "tipo": "PIX"
+})
+assert validacao.status_code == 200 and validacao.get_json()["valida"] is True
+csv_importacao = ("id_transacao,conta_origem,conta_destino,valor,data,hora,tipo_transacao\n"
+                  "I001,origem,destino,250.00,2026-11-02,10:30,PIX\n").encode()
+upload = adm.post("/api/importacao/previa", headers=H,
+                  data={"arquivo": (io.BytesIO(csv_importacao), "transacoes.csv"), "mascarar": "true"},
+                  content_type="multipart/form-data")
+assert upload.status_code == 200 and upload.get_json()["mascarado"]
+previa = upload.get_json()
+confirmacao = adm.post("/api/importacao/confirmar", headers=H, json={
+    "aceite": True, "nome_arquivo": "transacoes.csv",
+    "contas": previa["contas"], "transacoes": previa["transacoes"]
+})
+assert confirmacao.status_code == 200 and confirmacao.get_json()["transacoes"] == 1
+assert adm.get("/api/base").get_json()["importada"] is True
+demo = adm.post("/api/base/demonstracao", headers=H)
+assert demo.status_code == 200 and demo.get_json()["contas"] == 40 and demo.get_json()["transacoes"] == 160
 ana = auth.cadastrar(CPF_ANA, "Ana Analista", "ana@nexo.test", "Senha123", "Senha123")
 u = cliente()
 u.post("/auth/entrar", headers=H, json={"documento": CPF_ANA, "senha": "Senha123"})
 assert u.post("/api/simulacao/restaurar", headers=H).status_code == 403
 assert adm.patch(f"/api/usuarios/{ana['id']}", headers=H, json={"cargo": "analista"}).status_code == 200
 assert u.post("/api/simulacao/restaurar", headers=H).status_code == 200      # vale sem novo login
+assert u.get("/api/importacao/modelo").status_code == 403
 assert u.get("/api/auditoria").status_code == 403
 assert adm.patch(f"/api/usuarios/{ana['id']}", headers=H, json={"cargo": "auditor"}).status_code == 200
 assert u.get("/api/auditoria").status_code == 200 and u.get("/api/exportar").status_code == 200
@@ -125,12 +194,75 @@ assert adm.patch(f"/api/usuarios/{ana['id']}", headers=H, json={"ativo": False})
 assert u.get("/api/resultados").status_code == 401
 assert adm.patch(f"/api/usuarios/{admin['id']}", headers=H, json={"cargo": "analista"}).status_code == 400
 assert adm.get("/api/usuarios").status_code == 200
+# ---- backup local protegido por permissão administrativa
+pasta_backup_teste = Path(tempfile.mkdtemp()) / "backups"
+modulo_backup.PASTA_BACKUPS = pasta_backup_teste
+assert c.get("/api/backups").status_code == 401
+criado_backup = adm.post("/api/backups", headers=H, json={})
+assert criado_backup.status_code == 201
+nome_backup = criado_backup.get_json()["nome"]
+assert nome_backup.endswith(".db")
+assert adm.get("/api/backups").get_json()["backups"][0]["nome"] == nome_backup
+download_backup = adm.get(f"/api/backups/{nome_backup}")
+assert download_backup.status_code == 200 and len(download_backup.data) > 100
+assert adm.get("/api/backups/nome-invalido.db").status_code == 400
+
+# ---- 8. convites administrativos: envio, cargo atribuído, uso único e revogação
+convite = adm.post("/api/convites", headers=H, json={
+    "email": "convidado@nexo.test", "cargo": "auditor"
+})
+assert convite.status_code == 201
+texto_convite = enviados[-1][1]
+token_convite = re.search(r"token=([\w-]+)", texto_convite).group(1)
+consulta_convite = adm.get(f"/auth/convite?token={token_convite}")
+assert consulta_convite.status_code == 200 and consulta_convite.get_json()["cargo"] == "auditor"
+convidado_client = cliente()
+assert convidado_client.post("/auth/convite/aceitar", headers=H, json={
+    "token": token_convite, "email": "email-errado@nexo.test",
+    "documento": gerar_cpf("987654321"), "nome": "Tentativa Inválida",
+    "senha": "Auditor123", "confirmacao": "Auditor123"
+}).status_code == 400
+aceite = convidado_client.post("/auth/convite/aceitar", headers=H, json={
+    "token": token_convite, "email": "convidado@nexo.test",
+    "documento": gerar_cpf("987654321"), "nome": "Convidado Auditor",
+    "senha": "Auditor123", "confirmacao": "Auditor123"
+})
+assert aceite.status_code == 201 and aceite.get_json()["usuario"]["cargo"] == "auditor"
+assert adm.post("/auth/convite/aceitar", headers=H, json={
+    "token": token_convite, "email": "convidado@nexo.test",
+    "documento": gerar_cpf("123123123"), "nome": "Outro Convidado",
+    "senha": "Auditor123", "confirmacao": "Auditor123"
+}).status_code == 400
+pendente = adm.post("/api/convites", headers=H, json={
+    "email": "revogar@nexo.test", "cargo": "visualizador"
+})
+assert pendente.status_code == 201
+lista_convites = adm.get("/api/convites").get_json()["convites"]
+id_pendente = next(x["id"] for x in lista_convites if x["email"] == "revogar@nexo.test")
+assert adm.delete(f"/api/convites/{id_pendente}", headers=H).status_code == 200
+assert adm.get("/api/convites").status_code == 200
+
 eventos = {e["evento"] for e in adm.get("/api/auditoria").get_json()["eventos"]}
-assert {"login", "login_falhou", "cadastro", "recuperacao_solicitada", "senha_redefinida",
+assert {"login", "login_falhou", "cadastro_pendente_confirmacao", "email_confirmado", "recuperacao_solicitada", "senha_redefinida",
         "usuario_alterado", "acesso_negado"} <= eventos
 
 # ---- senha nunca fica em texto puro no banco
 with auth.conectar() as con:
     assert all(not l["senha_hash"].startswith("Senha") for l in con.execute("SELECT senha_hash FROM usuarios").fetchall())
 
-print("TESTES OK: login CPF/CNPJ, cadastro, bloqueio, recuperação por e-mail, 4 cargos e auditoria.")
+# ---- 7. versão de sessão: encerrar sessões antigas e trocar senha com segurança
+adm2 = cliente()
+assert adm2.post("/auth/entrar", headers=H, json={"documento": CPF_ADMIN, "senha": "Senha123"}).status_code == 200
+assert adm.post("/auth/encerrar-sessoes", headers=H).status_code == 200
+assert adm.get("/api/resultados").status_code == 200  # sessão atual permanece válida
+assert adm2.get("/api/resultados").status_code == 401  # sessão paralela foi invalidada
+assert adm2.post("/auth/entrar", headers=H, json={"documento": CPF_ADMIN, "senha": "Senha123"}).status_code == 200
+troca = adm.post("/auth/alterar-senha", headers=H, json={
+    "senha_atual": "Senha123", "nova_senha": "NovaSenha10", "confirmacao": "NovaSenha10"
+})
+assert troca.status_code == 200
+assert adm.get("/api/resultados").status_code == 200
+assert adm2.get("/api/resultados").status_code == 401
+assert adm2.post("/auth/entrar", headers=H, json={"documento": CPF_ADMIN, "senha": "Senha123"}).status_code == 401
+
+print("TESTES OK: login, recuperação, permissões, auditoria e invalidação de sessões.")

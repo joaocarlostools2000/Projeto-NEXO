@@ -34,22 +34,29 @@ class ErroBanco(RuntimeError):
 
 
 def config_mysql():
-    """Dados de conexão do [mysql] no config.ini, ou None se não configurado."""
-    if os.environ.get("NEXO_BANCO") == "local":  # usado pelos testes: nunca tocar no banco real
+    """Resolve MySQL com precedência ambiente > .env > config.ini."""
+    from nucleo.configuracao import carregar_configuracao, configuracao_mysql, modo_banco
+
+    cfg = carregar_configuracao(PASTA)
+    modo = modo_banco(cfg)
+    if modo == "sqlite":
         return None
-    cfg = configparser.ConfigParser()
-    cfg.read(CONFIG, encoding="utf-8")
-    if not cfg.has_section("mysql") or not cfg.get("mysql", "host", fallback="").strip():
-        return None
-    m = cfg["mysql"]
-    ca = m.get("ssl_ca", "").strip()
+    dados = configuracao_mysql(cfg)
+    if os.environ.get("NEXO_MYSQL_BANCO"):
+        dados["database"] = os.environ["NEXO_MYSQL_BANCO"].strip()
+    ca = dados.get("ssl_ca", "").strip()
     if ca and not Path(ca).is_absolute():
         ca = str(PASTA / ca)
-    return {"host": m.get("host").strip(), "porta": m.getint("porta", 3306),
-            "usuario": m.get("usuario", "").strip(), "senha": m.get("senha", ""),
-            "banco": os.environ.get("NEXO_MYSQL_BANCO") or m.get("banco", "nexo").strip() or "nexo",
-            "ssl_ca": ca}
-
+    dados["ssl_ca"] = ca
+    # Mantém os nomes internos já utilizados pelo adaptador legado.
+    return {
+        "host": dados["host"],
+        "porta": int(dados["port"]),
+        "usuario": dados["user"],
+        "senha": dados["password"],
+        "banco": dados["database"] or "nexo",
+        "ssl_ca": dados["ssl_ca"],
+    }
 
 def usando_mysql():
     return config_mysql() is not None
@@ -57,7 +64,7 @@ def usando_mysql():
 
 def descricao():
     c = config_mysql()
-    return f"MySQL {c['host']}:{c['porta']}/{c['banco']}" if c else "SQLite local + CSV"
+    return f"MySQL {c['host']}:{c['porta']}/{c['banco']}" if c else "SQLite local"
 
 
 def conectar_mysql(com_banco=True):
@@ -67,8 +74,11 @@ def conectar_mysql(com_banco=True):
         raise ErroBanco("PyMySQL não instalado. Rode: python -m pip install -r requirements.txt")
     if c["ssl_ca"] and not Path(c["ssl_ca"]).exists():
         raise ErroBanco(f"Certificado CA não encontrado: {c['ssl_ca']}. Baixe o 'CA certificate' no console do Aiven.")
-    # Aiven exige SSL; com o ca.pem o certificado do servidor é verificado.
-    ssl = {"ca": c["ssl_ca"]} if c["ssl_ca"] else {"check_hostname": False}
+    # Não aceitar TLS sem validação do certificado: o CA é obrigatório.
+    if not c["ssl_ca"]:
+        raise ErroBanco("DB_SSL_CA não configurado. Informe o caminho do certificado CA do MySQL/Aiven.")
+    # Aiven exige SSL; o certificado do servidor é verificado pelo CA informado.
+    ssl = {"ca": c["ssl_ca"], "check_hostname": True}
     try:
         return pymysql.connect(host=c["host"], port=c["porta"], user=c["usuario"], password=c["senha"],
                                database=c["banco"] if com_banco else None, ssl=ssl,

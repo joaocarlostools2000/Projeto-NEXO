@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="NEXO — análise estrutural de redes de transações com grafos, centralidades, Louvain e análise espectral.">
+<title>NEXO — Ponto de Conexão</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--navy:#0b1f3a;--blue:#1b5fa8;--ink:#18283b;--muted:#63738a;--line:#e2e9f1;--surface:#f4f7fb}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,Arial,sans-serif;color:var(--ink);background:#fff}
+a{color:inherit;text-decoration:none}.wrap{width:min(1120px,calc(100% - 40px));margin:auto}
+header{height:78px;border-bottom:1px solid var(--line);display:flex;align-items:center}
+nav{display:flex;align-items:center;justify-content:space-between;gap:24px}.brand{font-weight:800;letter-spacing:.2em;color:var(--navy);font-size:21px}
+.navlinks{display:flex;align-items:center;gap:26px;color:var(--muted);font-size:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;padding:13px 20px;border-radius:9px;background:var(--blue);color:white;font-weight:700;font-size:14px}
+.btn.alt{background:white;color:var(--blue);border:1px solid #c9d8e8}
+.hero{padding:86px 0 78px;background:radial-gradient(ellipse at 80% 20%,#e6f0fb 0,transparent 44%),linear-gradient(180deg,#fff,#f8fafd)}
+.hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:55px;align-items:center}
+.kicker{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--blue);font-weight:800}
+h1{font-size:clamp(38px,5vw,58px);line-height:1.08;letter-spacing:-.045em;color:var(--navy);margin:18px 0}
+.lead{font-size:18px;line-height:1.75;color:var(--muted);max-width:640px}
+.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+.graph{width:100%;max-width:460px;margin:auto;background:#fff;border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:0 24px 70px #17365b14}
+.graph svg{width:100%;height:auto}.note{font-size:12px;color:var(--muted);line-height:1.6;margin:12px 0 0}
+section.content{padding:70px 0}.section-title{text-align:center;color:var(--navy);font-size:30px;letter-spacing:-.03em;margin:0 0 12px}
+.section-lead{text-align:center;color:var(--muted);max-width:720px;margin:0 auto 34px;line-height:1.7}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.card{padding:24px;border:1px solid var(--line);border-radius:15px;background:#fff}
+.card h3{margin:0 0 10px;color:var(--navy);font-size:17px}.card p{margin:0;color:var(--muted);font-size:14px;line-height:1.7}
+.method{background:var(--surface)}.method-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.step{background:white;border:1px solid var(--line);border-radius:12px;padding:18px}.step b{display:block;color:var(--blue);margin-bottom:8px}.step span{font-size:13px;line-height:1.6;color:var(--muted)}
+.warning{max-width:900px;margin:26px auto 0;padding:16px 18px;border-left:3px solid #d99311;background:#fff9eb;color:#6b5420;font-size:13px;line-height:1.7}
+.faq{max-width:820px;margin:0 auto}.faq details{border-bottom:1px solid var(--line);padding:18px 0}.faq summary{font-weight:700;color:var(--navy);cursor:pointer}.faq p{color:var(--muted);line-height:1.7;font-size:14px}
+.cta{background:var(--navy);color:white;text-align:center;padding:58px 20px}.cta h2{font-size:30px;margin:0 0 12px}.cta p{color:#c3d0df;margin:0 0 24px}.cta .btn{background:#fff;color:var(--navy)}
+footer{padding:24px 0;color:var(--muted);font-size:12px;border-top:1px solid var(--line)}
+@media(max-width:760px){.navlinks a:not(.btn){display:none}.hero{padding:58px 0}.hero-grid{grid-template-columns:1fr;gap:30px}.cards{grid-template-columns:1fr}.method-row{grid-template-columns:repeat(2,1fr)}h1{font-size:40px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><nav><a class="brand" href="/">NEXO</a><div class="navlinks"><a href="#recursos">Recursos</a><a href="#metodo">Metodologia</a><a href="#faq">Perguntas frequentes</a><a class="btn" id="hLogin" href="/login">Acessar o sistema</a></div></nav></div></header>
+<main>
+<section class="hero"><div class="wrap hero-grid">
+<div><div class="kicker">Ponto de conexão · Projeto acadêmico</div>
+<h1>Enxergue a estrutura por trás das transações.</h1>
+<p class="lead">O NEXO transforma registros de movimentações em uma rede visual e indicadores matemáticos para explorar conexões, comunidades e a relevância estrutural das contas.</p>
+<div class="actions"><a class="btn" id="hEntrar" href="/login">Entrar no NEXO</a><a class="btn alt" href="#recursos">Conhecer os recursos</a></div>
+<p id="hErro" class="note" role="status">Ambiente de demonstração acadêmica. Utilize somente dados autorizados e respeite a legislação aplicável.</p>
+</div>
+<div class="graph" aria-label="Ilustração de uma rede de contas conectadas">
+<svg viewBox="0 0 440 300" role="img" aria-label="Grafo ilustrativo com nós e conexões">
+<g stroke="#9bb6d1" stroke-width="2"><path d="M80 65L205 130L340 65M205 130L115 240M205 130L335 230M80 65L115 240M340 65L335 230M115 240L335 230M340 65L205 130"/></g>
+<g fill="#1b5fa8"><circle cx="80" cy="65" r="17"/><circle cx="115" cy="240" r="15"/><circle cx="335" cy="230" r="17"/></g>
+<circle cx="205" cy="130" r="24" fill="#d99311"/><circle cx="340" cy="65" r="19" fill="#c2263c"/>
+<g fill="#0b1f3a" font-size="12" font-family="Inter,Arial"><text x="48" y="38">C001</text><text x="178" y="94">C014</text><text x="337" y="36">C025</text><text x="82" y="272">C032</text><text x="338" y="265">C039</text></g>
+</svg><p class="note">Representação ilustrativa — não contém dados bancários reais.</p>
+</div>
+</div></section>
+<section class="content" id="recursos"><div class="wrap">
+<h2 class="section-title">Da tabela à rede</h2><p class="section-lead">Explore os dados por diferentes perspectivas, mantendo o cálculo matemático no backend e permitindo revisar os recortes utilizados.</p>
+<div class="cards">
+<article class="card"><h3>Visualização de grafos</h3><p>Observe relações direcionadas entre contas, conexões e comunidades identificadas por métodos de agrupamento.</p></article>
+<article class="card"><h3>Indicadores matemáticos</h3><p>Consulte centralidades, fluxo, desequilíbrio, matrizes e análise espectral com critérios reproduzíveis.</p></article>
+<article class="card"><h3>Simulação e comparação</h3><p>Teste transações hipotéticas separadas da base original e compare cenários para entender possíveis impactos.</p></article>
+<article class="card"><h3>Importação controlada</h3><p>Revise arquivos CSV ou XLSX, confira erros e mapeie colunas antes de confirmar a substituição da base.</p></article>
+<article class="card"><h3>Relatórios</h3><p>Gere materiais para análise e apresentação, com tabelas e indicadores exportáveis.</p></article>
+<article class="card"><h3>Controle de acesso</h3><p>Utilize perfis com permissões diferentes, registro de auditoria e gerenciamento administrativo.</p></article>
+</div></div></section>
+<section class="content method" id="metodo"><div class="wrap">
+<h2 class="section-title">Como a análise funciona</h2><p class="section-lead">O fluxo combina validação de dados e métodos de teoria dos grafos para produzir informações explicáveis.</p>
+<div class="method-row"><div class="step"><b>01 · Validar</b><span>Conferir contas, identificadores, valores, datas e consistência das transações.</span></div>
+<div class="step"><b>02 · Modelar</b><span>Construir redes direcionadas e não direcionadas e suas representações matriciais.</span></div>
+<div class="step"><b>03 · Analisar</b><span>Calcular centralidades, comunidades Louvain e propriedades espectrais.</span></div>
+<div class="step"><b>04 · Revisar</b><span>Examinar indicadores, evidências e contexto antes de qualquer conclusão humana.</span></div></div>
+<div class="warning">Importante: pontuações, comunidades e padrões estruturais não detectam nem comprovam fraude ou irregularidade. São indicadores auxiliares para priorizar a verificação humana e não substituem investigação, contexto ou análise profissional.</div>
+</div></section>
+<section class="content" id="faq"><div class="wrap"><h2 class="section-title">Perguntas frequentes</h2><div class="faq">
+<details><summary>O NEXO identifica fraude?</summary><p>Não. O sistema calcula indicadores estruturais e padrões de rede. Eles não comprovam fraude e servem apenas para apoiar a priorização de verificações humanas.</p></details>
+<details><summary>Os dados são reais?</summary><p>O projeto inclui uma base demonstrativa fictícia. Qualquer base externa deve ser autorizada, validada e tratada conforme as regras de privacidade e proteção de dados.</p></details>
+<details><summary>Posso testar sem alterar a base original?</summary><p>Sim. As transações simuladas são armazenadas separadamente por usuário e podem ser removidas ou restauradas sem editar os arquivos CSV originais.</p></details>
+<details><summary>Quais métodos matemáticos são utilizados?</summary><p>O motor utiliza grafos, matrizes de adjacência e Laplaciana, centralidades, Louvain e análise espectral com decomposição de autovalores e autovetores.</p></details>
+</div></div></section>
+<section class="cta"><h2>Explore a rede com o NEXO</h2><p>Acesse o ambiente de análise e consulte os recursos disponíveis conforme seu perfil.</p><a class="btn" id="hSenha" href="/login">Acessar minha conta</a></section>
+</main>
+<footer><div class="wrap">NEXO — Ponto de Conexão · Protótipo acadêmico · Indicadores não constituem prova de irregularidade.</div></footer>
+</body>
+</html>

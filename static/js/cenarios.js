@@ -1,0 +1,67 @@
+/* NEXO — cenários salvos e comparação entre análises. */
+export function criarCenarios({el, api, esc, pode, ui, fmtHora, fmtBRL, carregar}) {
+  const $ = el;
+let cenarios=[];
+function opcoesCenarios(){
+  const base='<option value="base">Base original</option><option value="atual">Simulação atual</option>';
+  const salvos=cenarios.map(c=>'<option value="'+c.id+'">'+esc(c.nome)+' (#'+c.id+')</option>').join("");
+  $("cmpA").innerHTML=base+salvos;
+  $("cmpB").innerHTML='<option value="atual">Simulação atual</option><option value="base">Base original</option>'+salvos;
+}
+async function carregarCenarios(){
+  if(!pode("simular")) return;
+  try{
+    cenarios=(await api("/api/cenarios")).cenarios;
+    opcoesCenarios();
+    $("cenariosLista").innerHTML=cenarios.map(c=>'<div class="note" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0"><span><strong>'+esc(c.nome)+'</strong> · '+fmtHora(c.criado_em)+'</span><span class="filters"><button class="btn ghost sm" data-ver-cenario="'+c.id+'">Ver</button><button class="btn ghost sm" data-restaurar-cenario="'+c.id+'">Restaurar</button><button class="btn ghost sm" data-excluir-cenario="'+c.id+'">Excluir</button></span></div>').join("")||'<p class="empty">Nenhum cenário salvo ainda.</p>';
+  }catch(e){ui.toast(esc(e.message),true);}
+}
+async function salvarCenario(){
+  try{
+    const r=await api("/api/cenarios",{method:"POST",body:JSON.stringify({nome:$("cnNome").value.trim()})});
+    $("cnNome").value="";
+    ui.toast("Cenário salvo: "+esc(r.nome));
+    await carregarCenarios();
+  }catch(e){ui.toast(esc(e.message),true);}
+}
+async function compararCenarios(){
+  try{
+    const a=$("cmpA").value,b=$("cmpB").value;
+    const r=await api("/api/comparar?a="+encodeURIComponent(a)+"&b="+encodeURIComponent(b));
+    const x=r.comparacao,s=r.resumo;
+    $("cmpResultado").innerHTML='<div class="grid g4"><div class="kpi"><h4>Contas comparadas</h4><div class="val">'+x.contas_comparadas+'</div></div><div class="kpi"><h4>Variação de transações</h4><div class="val">'+x.delta_transacoes+'</div></div><div class="kpi"><h4>Variação de volume</h4><div class="val">'+fmtBRL(x.delta_volume)+'</div></div><div class="kpi"><h4>Scores alterados</h4><div class="val">'+s.contas_com_score_alterado+'</div></div></div><p class="note mt">Comunidades correspondidas pela sobreposição de membros. Os números do Louvain não são identidades permanentes.</p>';
+    $("cmpTabela").innerHTML=x.mudancas_contas.map(c=>'<tr data-cmp-conta="'+esc(c.conta)+'"><td class="mono-id">'+esc(c.conta)+'</td><td>'+(c.score_a??"—")+'</td><td>'+(c.score_b??"—")+'</td><td>'+(c.delta_score??"—")+'</td><td>'+(c.ranking_a??"—")+'</td><td>'+(c.ranking_b??"—")+'</td><td>'+esc(c.status_a||"—")+'</td><td>'+esc(c.status_b||"—")+'</td></tr>').join("");
+  }catch(e){ui.toast(esc(e.message),true);}
+}
+function init(){
+  $("cnSalvar").addEventListener("click",salvarCenario);
+  $("cenariosAtualizar").addEventListener("click",carregarCenarios);
+  $("cmpExecutar").addEventListener("click",compararCenarios);
+  $("cmpExportar").addEventListener("click",e=>{
+    const botao=e.target.closest("button[data-formato]");
+    if(!botao)return;
+    const a=$("cmpA").value,b=$("cmpB").value;
+    location.href="/api/relatorio?tipo=comparacao&formato="+encodeURIComponent(botao.dataset.formato)+
+      "&a="+encodeURIComponent(a)+"&b="+encodeURIComponent(b);
+  });
+  $("cenariosLista").addEventListener("click",async e=>{
+    const ver=e.target.closest("[data-ver-cenario]");
+    const restaurar=e.target.closest("[data-restaurar-cenario]");
+    const excluir=e.target.closest("[data-excluir-cenario]");
+    try{
+      if(ver){
+        const c=await api("/api/cenarios/"+ver.dataset.verCenario);
+        ui.modal("Cenário: "+esc(c.nome),"<p>Contas: "+c.payload.resultado.dashboard.total_contas+"</p><p>Transações: "+c.payload.resultado.dashboard.total_transacoes+"</p><p>Volume: "+fmtBRL(c.payload.resultado.dashboard.volume_total)+"</p>");
+      }else if(restaurar){
+        await api("/api/cenarios/"+restaurar.dataset.restaurarCenario+"/restaurar",{method:"POST",body:"{}"});
+        await carregar();await carregarCenarios();ui.toast("Cenário restaurado.");
+      }else if(excluir){
+        await api("/api/cenarios/"+excluir.dataset.excluirCenario,{method:"DELETE"});
+        await carregarCenarios();ui.toast("Cenário excluído.");
+      }
+    }catch(err){ui.toast(esc(err.message),true);}
+  });
+}
+
+  return {init, carregar: carregarCenarios, comparar: compararCenarios};
+}

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEXO — Confirmar e-mail</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+<style>
+.confirm-wrap{min-height:100vh;display:grid;place-items:center;padding:24px;background:#f3f6fa}
+.confirm-card{width:min(100%,460px);padding:32px;background:#fff;border-radius:16px;box-shadow:0 18px 55px #10243b18}
+.confirm-card h1{color:#0b1f3a}.confirm-card p{color:#526176;line-height:1.65}
+.confirm-card button,.confirm-card a{display:block;text-align:center;margin-top:18px;padding:13px;border-radius:8px;font-weight:700}
+.confirm-card button{width:100%;border:0;background:#1b5fa8;color:#fff;cursor:pointer}
+.confirm-card a{color:#1b5fa8;text-decoration:none}
+#confirmErro{color:#a32030;font-size:13px}
+</style></head>
+<body><main class="confirm-wrap"><section class="confirm-card">
+<h1>NEXO</h1><h2>Confirmar endereço de e-mail</h2>
+<p>Confirme seu e-mail para ativar o cadastro e entrar no sistema.</p>
+<button id="confirmar" type="button">Confirmar e-mail</button>
+<p id="confirmErro" role="status"></p>
+<a href="/login">Voltar para o acesso</a>
+</section></main>
+<script>
+(() => {
+ const token=new URLSearchParams(location.search).get("token")||"";
+ const botao=document.getElementById("confirmar"), erro=document.getElementById("confirmErro");
+ botao.addEventListener("click",async()=>{
+  botao.disabled=true;erro.textContent="";
+  try{
+   const r=await fetch("/auth/confirmar",{method:"POST",headers:{"Content-Type":"application/json","X-Requested-With":"NEXO"},
+    body:JSON.stringify({token})});
+   const d=await r.json();if(!r.ok)throw new Error(d.erro||"Link inválido ou expirado.");
+   botao.textContent="E-mail confirmado";
+   erro.style.color="#176b42";erro.textContent="Confirmação concluída. Abrindo o NEXO…";
+   location.href="/app";
+  }catch(e){erro.textContent=e.message;botao.disabled=false;}
+ });
+})();
+</script></body></html>

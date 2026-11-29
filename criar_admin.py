@@ -7,8 +7,10 @@ Se o CPF/CNPJ já estiver cadastrado, o usuário é promovido a Administrador.
 from getpass import getpass
 
 import auth
+from banco.migracoes import migrar
 
 auth.iniciar_banco()
+migrar()
 print("NEXO — criação de administrador\n")
 try:
     documento = input("CPF ou CNPJ: ")

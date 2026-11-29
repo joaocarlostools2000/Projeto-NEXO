@@ -32,12 +32,15 @@
       <button data-page="transacoes">💳 Transações</button>
       <button data-page="rede">🕸️ Rede de transações</button>
       <button data-page="contas">🔎 Contas em análise</button>
+      <button data-page="risco">⚑ Indicadores de risco</button>
       <div class="nav-label">Simulação</div>
       <button data-page="simulador">🧪 Simulador</button>
+      <button data-page="historico">🗂️ Cenários e comparação</button>
       <div class="nav-label">Documentação</div>
       <button data-page="relatorios">📄 Relatórios</button>
       <button data-page="arquitetura">🧩 Arquitetura</button>
       <button data-page="config">⚙️ Configurações</button>
+      <button data-page="importacao">📥 Importar base</button>
       <div class="nav-label" id="navAdmin">Administração</div>
       <button data-page="usuarios">👥 Usuários e cargos</button>
       <button data-page="auditoria">🛡️ Auditoria de acessos</button>
@@ -48,7 +51,12 @@
         <div><strong id="userNome">Carregando…</strong><span id="userCargo"></span></div>
       </div>
       <div class="sys-status"><i class="pulse"></i> <span id="sysStatus">Conectando ao backend…</span></div>
-      <button class="logout" id="btnSair">Sair</button>
+      <div class="side-actions">
+        <button class="logout" id="btnSenha" type="button">Alterar senha</button>
+        <button class="logout" id="btnEncerrarSessoes" type="button">Encerrar outras sessões</button>
+        <button class="logout" id="btnPrefs" type="button">Preferências</button>
+        <button class="logout" id="btnSair" type="button">Sair</button>
+      </div>
     </div>
   </aside>
 
@@ -141,13 +149,17 @@
           <div class="filters" style="margin-bottom:10px">
             <div class="field"><label for="corPor">Colorir nós por</label><select id="corPor"><option value="status">Status</option><option value="com">Comunidade (Louvain)</option></select></div>
             <div class="field"><label for="focoCom">Destacar comunidade</label><select id="focoCom"></select></div>
+            <div class="field"><label for="paleta">Paleta de cores</label><select id="paleta"><option value="padrao">Padrão</option><option value="daltonismo">Acessível a daltonismo</option></select></div>
+            <div class="field"><label for="buscaConta">Localizar conta</label><input id="buscaConta" type="search" placeholder="Ex.: C001"></div>
           </div>
           <div class="graph-shell">
-            <svg id="graph" viewBox="0 0 1000 620" role="img" aria-label="Grafo de transações entre contas"></svg>
+            <div id="graph" role="img" aria-label="Grafo interativo de transações entre contas"></div>
+            <div id="minimapa" aria-label="Visão geral da rede"><canvas width="180" height="110"></canvas></div>
+            <div id="grafoInfo" class="graph-info" aria-live="polite">Selecione uma conta para ver seus detalhes.</div>
             <div class="graph-tools">
               <button id="zIn" title="Aproximar">+</button>
               <button id="zOut" title="Afastar">−</button>
-              <button id="zReset" title="Reorganizar">⟳</button>
+              <button id="zFit" title="Ajustar à tela">⟳</button>
             </div>
           </div>
           <div class="grid g2 mt">
@@ -269,9 +281,96 @@
         <div class="note warn mt">Como o score usa normalização min-max entre as contas, uma transação grande pode <strong>reduzir</strong> o score de outras contas: o máximo da rede muda e todas são reescaladas.</div>
       </section>
 
+      <!-- ---------- INDICADORES DE RISCO ---------- -->
+      <section class="page" id="page-risco">
+        <div class="note warn" id="riscoAviso">Indicadores auxiliares para priorizar a verificação humana. Não detectam nem comprovam fraude.</div>
+        <div class="card mt">
+          <div class="card-head"><div><h3>Regras acionadas</h3><p>Quantidade de contas com evidências por regra</p></div><button class="btn ghost sm" id="riscoAtualizar">Atualizar</button></div>
+          <div class="card-body" id="riscoPorRegra"></div>
+        </div>
+        <div class="card mt">
+          <div class="card-head"><div><h3>Contas para priorização de verificação</h3><p>Pontos explicáveis, evidências e nível configurado</p></div></div>
+          <div class="table-wrap"><table><thead><tr><th>Conta</th><th>Pontos</th><th>Nível</th><th>Regras acionadas</th><th>Evidências</th></tr></thead><tbody id="riscoBody"></tbody></table></div>
+        </div>
+        <div class="card mt">
+          <div class="card-head"><div><h3>Regras disponíveis</h3><p>Critérios transparentes usados na priorização</p></div></div>
+          <div class="table-wrap"><table><thead><tr><th>Regra</th><th>Peso</th><th>Contas afetadas</th></tr></thead><tbody id="riscoRegrasBody"></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- ---------- CENÁRIOS E COMPARAÇÃO ---------- -->
+      <section class="page" id="page-historico">
+        <div class="card">
+          <div class="card-head"><div><h3>Salvar cenário atual</h3><p>Salva uma fotografia da simulação vinculada ao seu usuário</p></div></div>
+          <div class="card-body filters"><div class="field" style="min-width:240px"><label for="cnNome">Nome do cenário</label><input id="cnNome" maxlength="120" placeholder="Ex.: Simulação de repasse"></div><button class="btn" id="cnSalvar">Salvar cenário</button></div>
+          <div class="card-head"><div><h3>Cenários salvos</h3></div><button class="btn ghost sm" id="cenariosAtualizar">Atualizar</button></div>
+          <div class="card-body" id="cenariosLista"></div>
+        </div>
+        <div class="card mt">
+          <div class="card-head"><div><h3>Comparar análises</h3><p>As comunidades são comparadas pela sobreposição dos membros, não pelo número atribuído pelo Louvain</p></div></div>
+          <div class="card-body">
+            <div class="filters">
+              <div class="field"><label for="cmpA">Análise A</label><select id="cmpA"></select></div>
+              <div class="field"><label for="cmpB">Análise B</label><select id="cmpB"></select></div>
+              <button class="btn" id="cmpExecutar">Comparar</button>
+            </div>
+            <div id="cmpExemplo" class="note mt">Selecione a base, a simulação atual ou um cenário salvo. A comparação considera apenas cenários pertencentes ao usuário autenticado.</div>
+            <div id="cmpResultado" class="mt"></div>
+            <div id="cmpGrafoA" class="mt"></div><div id="cmpGrafoB" class="mt"></div>
+            <div class="filters mt" id="cmpExportar">
+              <button class="btn ghost sm" data-formato="json">JSON</button>
+              <button class="btn ghost sm" data-formato="pdf">PDF</button>
+              <button class="btn ghost sm" data-formato="xlsx">Excel</button>
+              <button class="btn ghost sm" data-formato="csv">CSV ZIP</button>
+              <button class="btn ghost sm" data-formato="docx">Word</button>
+              <button class="btn ghost sm" data-formato="pptx">PowerPoint</button>
+            </div>
+            <div class="table-wrap mt"><table><thead><tr><th>Conta</th><th>Score A</th><th>Score B</th><th>Variação</th><th>Ranking A</th><th>Ranking B</th><th>Status A</th><th>Status B</th></tr></thead><tbody id="cmpTabela"></tbody></table></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- IMPORTAÇÃO DE BASE ---------- -->
+      <section class="page" id="page-importacao">
+        <div class="note warn">A confirmação substitui a base ativa e limpa simulações, cenários, casos e análises derivadas. Usuários, preferências e auditoria são preservados.</div>
+        <div class="card mt">
+          <div class="card-head"><div><h3>Base ativa</h3><p>Origem e quantidade de registros</p></div></div>
+          <div class="card-body"><dl class="kv" id="impBase"></dl></div>
+        </div>
+        <div class="card mt">
+          <div class="card-head"><div><h3>Pré-visualizar arquivo</h3><p>Arquivos XLSX (abas Contas e Transacoes) ou CSV de transações, até 2 MB</p></div><a class="btn ghost sm" href="/api/importacao/modelo">Baixar modelo XLSX</a></div>
+          <div class="card-body">
+            <div class="filters"><div class="field"><label for="impArquivo">Arquivo</label><input id="impArquivo" type="file" accept=".xlsx,.csv"></div><button class="btn" id="impPrevisualizar">Pré-visualizar</button></div>
+            <label class="switch mt"><span>Anonimizar IDs na importação</span><input type="checkbox" id="impMascarar"></label>
+            <div id="impResumo" class="mt"></div>
+            <div id="impMapa" class="mt"></div>
+            <div class="table-wrap mt"><table><thead><tr><th>Linha</th><th>ID</th><th>Origem</th><th>Destino</th><th>Valor</th><th>Validação</th></tr></thead><tbody id="impPrevia"></tbody></table></div>
+            <label class="switch mt"><span>Confirmo que revisei e desejo substituir a base ativa</span><input type="checkbox" id="impAceite"></label>
+            <button class="btn mt" id="impEnviar" disabled>Confirmar importação</button>
+          </div>
+        </div>
+        <div class="card mt">
+          <div class="card-head"><div><h3>Histórico de importações</h3></div><button class="btn ghost sm" id="impHistorico">Atualizar histórico</button></div>
+          <div class="card-body" id="impHistoricoLista"></div>
+        </div>
+        <div class="card mt">
+          <div class="card-head"><div><h3>Restaurar planilha padrão</h3><p>Recarrega a planilha Excel original que acompanha o projeto</p></div></div>
+          <div class="card-body"><form id="formDemo"><label class="switch"><span>Confirmo que desejo restaurar os dados demonstrativos</span><input type="checkbox" id="demoConfirmacao"></label><button class="btn ghost mt" id="impDemo" type="submit">Restaurar planilha padrão</button></form></div>
+        </div>
+      </section>
+
       <!-- ---------- RELATÓRIOS ---------- -->
       <section class="page" id="page-relatorios">
         <div class="grid g2" id="reportGrid"></div>
+        <div class="card mt" id="relExportar"><div class="card-head"><div><h3>Exportar relatório</h3><p>Arquivos gerados pelo backend, com tabelas e gráficos editáveis quando suportado</p></div></div>
+          <div class="card-body filters">
+            <button class="btn ghost" data-formato="pdf">PDF</button>
+            <button class="btn ghost" data-formato="xlsx">Excel</button>
+            <button class="btn ghost" data-formato="csv">CSV (ZIP)</button>
+            <button class="btn ghost" data-formato="docx">Word</button>
+            <button class="btn ghost" data-formato="pptx">PowerPoint</button>
+            <button class="btn ghost" data-formato="json">JSON</button>
+          </div></div>
         <div class="note mt">Os relatórios usam os resultados atuais do backend (inclui transações simuladas e o período selecionado). O JSON completo pode ser baixado para integração com Power BI.</div>
       </section>
 
@@ -300,6 +399,18 @@
             <thead><tr><th>Nome</th><th>CPF / CNPJ</th><th>E-mail</th><th>Cargo</th><th>Situação</th><th>Último acesso</th><th></th></tr></thead>
             <tbody id="usrBody"></tbody>
           </table></div>
+        </div>
+        <div class="card mt">
+          <div class="card-head"><div><h3>Convidar novos usuários</h3><p>O convite é enviado por e-mail, vale por 7 dias e concede somente o cargo selecionado.</p></div></div>
+          <div class="card-body">
+            <form id="formConviteAdmin" class="filters">
+              <div class="field"><label for="conviteEmail">E-mail</label><input id="conviteEmail" type="email" required placeholder="pessoa@exemplo.com"></div>
+              <div class="field"><label for="conviteCargo">Cargo inicial</label><select id="conviteCargo" required></select></div>
+              <button class="btn" type="submit" id="conviteEnviar">Enviar convite</button>
+            </form>
+            <p id="conviteErro" class="error-text" aria-live="polite"></p>
+            <div class="table-wrap"><table><thead><tr><th>E-mail</th><th>Cargo</th><th>Criado em</th><th>Expira em</th><th>Situação</th><th></th></tr></thead><tbody id="convitesBody"></tbody></table></div>
+          </div>
         </div>
         <div class="card mt"><div class="card-head"><div><h3>Permissões por cargo</h3><p>Aplicadas no servidor (API) e na interface</p></div></div>
           <div class="table-wrap" id="matrizPerm"></div></div>
@@ -337,8 +448,36 @@
               <div class="switch"><div><p>Alertas de conta em análise</p><span>Mostra aviso quando uma simulação muda o status de uma conta</span></div><button class="toggle on" id="swAlerts"></button></div>
             </div></div>
         </div>
+        <div class="card mt">
+          <div class="card-head"><div><h3>Parâmetros das regras de priorização</h3><p>14 parâmetros editáveis; os valores são configurações acadêmicas ilustrativas</p></div></div>
+          <div class="card-body">
+            <div class="grid g2" id="cfgRisco"></div>
+            <p id="cfgRiscoErro" class="error-text" aria-live="polite"></p>
+            <div class="filters"><button class="btn" id="cfgRiscoSalvar">Salvar parâmetros</button><button class="btn ghost" id="cfgRiscoPadrao">Restaurar padrões</button></div>
+          </div>
+        </div>
+        <div class="card mt">
+          <div class="card-head"><div><h3>Preferências pessoais</h3><p>Configurações salvas por usuário</p></div></div>
+          <div class="card-body">
+            <div class="filters" id="cfgPreferencias">
+              <div class="field"><label for="prefPeriodo">Período padrão</label><select id="prefPeriodo" data-pref="periodo_padrao"><option value="0">Base completa</option><option value="7">7 dias</option><option value="30">30 dias</option><option value="90">90 dias</option></select></div>
+              <div class="field"><label for="prefPaleta">Paleta de cores</label><select id="prefPaleta" data-pref="paleta"><option value="padrao">Padrão</option><option value="daltonismo">Acessível a daltonismo</option></select></div>
+              <label class="switch"><span>Mostrar rótulos no grafo</span><input type="checkbox" data-pref-bool="rotulos_grafo"></label>
+              <button class="btn" id="cfgPreferenciasSalvar">Salvar preferências</button>
+            </div>
+            <div id="prefModal"><button class="btn ghost sm" data-pref-padrao>Restaurar preferências padrão</button></div>
+          </div>
+        </div>
         <div class="card mt"><div class="card-head"><div><h3>Sobre esta versão</h3></div></div>
           <div class="card-body"><dl class="kv" id="sobre"></dl></div></div>
+        <div class="card mt" id="cardBackups" hidden>
+          <div class="card-head"><div><h3>Backups do banco</h3><p>Somente administradores podem criar e baixar cópias de segurança.</p></div>
+            <button class="btn sm" id="btnCriarBackup">Criar backup agora</button></div>
+          <div class="card-body">
+            <p id="backupErro" class="error-text" aria-live="polite"></p>
+            <div class="table-wrap"><table><thead><tr><th>Arquivo</th><th>Data</th><th>Tamanho</th><th></th></tr></thead><tbody id="backupsBody"></tbody></table></div>
+          </div>
+        </div>
       </section>
     </div>
 
@@ -355,6 +494,7 @@
 <div class="overlay" id="overlay"><div class="modal"><header><h3 id="modalTitle"></h3><button class="close" data-close="modal" aria-label="Fechar">×</button></header><div class="body" id="modalBody"></div></div></div>
 <aside class="drawer" id="drawer"><header><h3 id="drawerTitle">Conta</h3><button class="close" data-close="drawer" aria-label="Fechar">×</button></header><div class="body" id="drawerBody"></div></aside>
 
-<script src="{{ url_for('static', filename='app.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='app.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='extra.js') }}"></script>
 </body>
 </html>
