@@ -784,10 +784,16 @@ def executar():
     """Inicializa o servidor para execução local ou hospedagem."""
     if auth.contar_administradores_ativos() == 0:
         print("Nenhum administrador cadastrado. Crie um com: python criar_admin.py")
-    import os
     import socket
-    porta_configurada = os.environ.get("PORT") or os.environ.get("NEXO_PORTA")
-    porta = int(porta_configurada or 5000)
+    from nucleo.configuracao import carregar_configuracao
+    configuracao = carregar_configuracao(PASTA)
+    porta_configurada = configuracao.get("PORT") or configuracao.get("NEXO_PORTA")
+    try:
+        porta = int(porta_configurada or 5000)
+    except ValueError as erro:
+        raise SystemExit("PORT/NEXO_PORTA precisa ser um número inteiro.") from erro
+    if not 1 <= porta <= 65535:
+        raise SystemExit("PORT/NEXO_PORTA deve estar entre 1 e 65535.")
     # Em execução local, tenta a próxima porta livre; hospedagens definem PORT.
     if not porta_configurada:
         while porta < 5020:
