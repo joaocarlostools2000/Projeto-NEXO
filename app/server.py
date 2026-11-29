@@ -8,6 +8,7 @@ Usuários, cargos e recuperação de senha: auth.py (SQLite) + envio_email.py (S
 
 import configparser
 import json
+import hashlib
 import secrets
 import threading
 from datetime import date, timedelta
@@ -89,10 +90,23 @@ def resultados(dias=0):
     if dias:
         inicio = referencia - timedelta(days=dias - 1)
         transacoes = [t for t in transacoes if date.fromisoformat(t["data"]) >= inicio]
-    dados = main.calcular(contas, transacoes)
+    assinatura_payload = {
+        "base_contas": BASE_CONTAS,
+        "transacoes": transacoes,
+        "periodo_dias": dias,
+        "parametros_risco": parametros_risco,
+        "versao_motor": main.VERSAO_MOTOR,
+    }
+    assinatura = hashlib.sha256(json.dumps(
+        assinatura_payload, ensure_ascii=False, sort_keys=True, allow_nan=False
+    ).encode("utf-8")).hexdigest()
+    dados = repositorio.obter_cache(assinatura)
+    if dados is None:
+        dados = main.calcular(contas, transacoes)
     ids_simulados = {s["id_transacao"] for s in simuladas}
     for t in dados["transacoes"]:
         t["simulada"] = t["id"] in ids_simulados
+    dados["versao_motor"] = main.VERSAO_MOTOR
     dados["simulacao"] = {
         "periodo_dias": dias, "data_referencia": referencia.isoformat(),
         "transacoes_simuladas": len(simuladas),
@@ -103,6 +117,7 @@ def resultados(dias=0):
         "fonte_dados": FONTE_DADOS, "mysql": db.usando_mysql(),
         "limiares": {"analise": main.LIMIAR_ANALISE, "alta": main.LIMIAR_ALTA},
     }
+    repositorio.salvar_cache(assinatura, dados)
     return dados
 
 
