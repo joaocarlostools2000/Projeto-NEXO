@@ -70,6 +70,9 @@ assert repositorio.obter_cache("a" * 64)["resultado"] == "ok"
 assert cliente.post('/auth/entrar', headers=H, json={'documento': '52998224725', 'senha': 'Senha123'}).status_code == 200
 base = cliente.get('/api/resultados').get_json()
 assert base['dashboard']['total_transacoes'] == 160
+assert len(base['risco']['contas']) == 40
+assert 'instituicoes' in base['bancario'] and base['base']['contas'] == 40
+assert cliente.get('/api/matrizes').get_json()['matrizes']['L_simetrica']
 for formato in ("pdf", "xlsx", "csv", "docx", "pptx", "json"):
     exportado = cliente.get(f"/api/relatorio?tipo=analise&formato={formato}")
     assert exportado.status_code == 200 and len(exportado.data) > 100, formato
