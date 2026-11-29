@@ -466,6 +466,14 @@
         </div>
         <div class="card mt"><div class="card-head"><div><h3>Sobre esta versão</h3></div></div>
           <div class="card-body"><dl class="kv" id="sobre"></dl></div></div>
+        <div class="card mt" id="cardBackups" hidden>
+          <div class="card-head"><div><h3>Backups do banco</h3><p>Somente administradores podem criar e baixar cópias de segurança.</p></div>
+            <button class="btn sm" id="btnCriarBackup">Criar backup agora</button></div>
+          <div class="card-body">
+            <p id="backupErro" class="error-text" aria-live="polite"></p>
+            <div class="table-wrap"><table><thead><tr><th>Arquivo</th><th>Data</th><th>Tamanho</th><th></th></tr></thead><tbody id="backupsBody"></tbody></table></div>
+          </div>
+        </div>
       </section>
     </div>
 
