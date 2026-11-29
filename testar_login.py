@@ -5,6 +5,7 @@ Usa um banco temporário (não toca em dados/nexo.db) e captura o e-mail
 em vez de enviá-lo pelo SMTP.
 """
 import re
+import io
 import tempfile
 from pathlib import Path
 
@@ -111,12 +112,20 @@ c.post("/auth/sair", headers=H)
 # ---- 6. administrador: promove a Analista, que passa a simular; desativa e o acesso cai na hora
 adm = cliente()
 assert adm.post("/auth/entrar", headers=H, json={"documento": CPF_ADMIN, "senha": "Senha123"}).status_code == 200
+assert adm.get("/api/importacao/modelo").status_code == 200
+csv_importacao = ("id_transacao,conta_origem,conta_destino,valor,data,hora,tipo_transacao\\n"
+                  "I001,origem,destino,250.00,2026-11-02,10:30,PIX\\n").encode()
+upload = adm.post("/api/importacao/previa", headers=H,
+                  data={"arquivo": (io.BytesIO(csv_importacao), "transacoes.csv"), "mascarar": "true"},
+                  content_type="multipart/form-data")
+assert upload.status_code == 200 and upload.get_json()["mascarado"]
 ana = auth.cadastrar(CPF_ANA, "Ana Analista", "ana@nexo.test", "Senha123", "Senha123")
 u = cliente()
 u.post("/auth/entrar", headers=H, json={"documento": CPF_ANA, "senha": "Senha123"})
 assert u.post("/api/simulacao/restaurar", headers=H).status_code == 403
 assert adm.patch(f"/api/usuarios/{ana['id']}", headers=H, json={"cargo": "analista"}).status_code == 200
 assert u.post("/api/simulacao/restaurar", headers=H).status_code == 200      # vale sem novo login
+assert u.get("/api/importacao/modelo").status_code == 403
 assert u.get("/api/auditoria").status_code == 403
 assert adm.patch(f"/api/usuarios/{ana['id']}", headers=H, json={"cargo": "auditor"}).status_code == 200
 assert u.get("/api/auditoria").status_code == 200 and u.get("/api/exportar").status_code == 200

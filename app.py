@@ -24,7 +24,7 @@ import main
 from nucleo.risco import avaliar_risco, validar_parametros, PARAMETROS_PADRAO, PARAMETROS_INFO
 from nucleo.bancario import (atribuir_instituicoes, avaliar_transacao,
                              validar_regras, REGRAS_PADRAO)
-from nucleo.importacao import prever_importacao, modelo_xlsx
+from nucleo.importacao import prever_importacao, modelo_xlsx, LIMITE_BYTES
 
 PASTA = Path(__file__).resolve().parent
 
@@ -44,7 +44,7 @@ def url_base():
 
 
 app = Flask(__name__)
-app.config.update(SECRET_KEY=chave_secreta(), SESSION_COOKIE_HTTPONLY=True,
+app.config.update(MAX_CONTENT_LENGTH=LIMITE_BYTES + 65536, SECRET_KEY=chave_secreta(), SESSION_COOKIE_HTTPONLY=True,
                   SESSION_COOKIE_SAMESITE="Lax", PERMANENT_SESSION_LIFETIME=timedelta(hours=8))
 trava = threading.Lock()
 
@@ -132,6 +132,11 @@ def exige(permissao):
             return funcao(*args, **kwargs)
         return interna
     return decorador
+
+
+@app.errorhandler(413)
+def arquivo_grande(_erro):
+    return jsonify({"erro": "A requisição excede o limite permitido para upload."}), 413
 
 
 @app.before_request
