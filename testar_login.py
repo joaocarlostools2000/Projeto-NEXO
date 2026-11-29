@@ -49,6 +49,13 @@ admin = auth.cadastrar(CPF_ADMIN, "Admin Teste", "admin@nexo.test", "Senha123", 
 def cliente():
     return servidor.app.test_client()
 
+# ---- configuração de produção: segredo estável e URL pública dos e-mails
+with patch.object(servidor, "carregar_configuracao", return_value={"NEXO_SECRET_KEY": "s" * 48}):
+    assert servidor.chave_secreta() == "s" * 48
+with patch.object(servidor, "carregar_configuracao", return_value={"NEXO_URL_BASE": "https://nexo.example/"}):
+    with servidor.app.test_request_context("/", base_url="http://interno.local"):
+        assert servidor.url_base() == "https://nexo.example"
+
 
 # ---- página protegida sem login → redireciona para /login
 c = cliente()
