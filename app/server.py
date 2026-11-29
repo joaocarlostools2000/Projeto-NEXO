@@ -12,7 +12,7 @@ import hashlib
 import math
 import secrets
 import threading
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from functools import wraps
 from pathlib import Path
 
@@ -436,6 +436,125 @@ def api_alterar_usuario(uid):
 @exige("ver_auditoria")
 def api_auditoria():
     return jsonify({"eventos": auth.listar_auditoria()})
+
+
+
+# ---------------------------------------------------------------- convites de acesso
+
+def _convite_valido(c, token):
+    token_hash = hashlib.sha256(str(token or "").encode("utf-8")).hexdigest()
+    convite = c.execute("SELECT * FROM convites WHERE token_hash = ? AND usado_em IS NULL",
+                        (token_hash,)).fetchone()
+    if convite is None:
+        raise ValueError("Convite inválido, expirado ou já utilizado.")
+    try:
+        expira = datetime.fromisoformat(str(convite["expira_em"]))
+    except (TypeError, ValueError):
+        raise ValueError("A validade deste convite não pôde ser confirmada.")
+    if expira <= datetime.now():
+        raise ValueError("Este convite expirou. Solicite outro ao administrador.")
+    return convite
+
+
+@app.get("/api/convites")
+@exige("gerenciar_usuarios")
+def api_listar_convites():
+    with db.conectar() as c:
+        linhas = c.execute("SELECT id, email, cargo, expira_em, criado_por, criado_em, usado_em "
+                           "FROM convites ORDER BY id DESC").fetchall()
+    return jsonify({"convites": [dict(x) for x in linhas]})
+
+
+@app.post("/api/convites")
+@exige("gerenciar_usuarios")
+def api_criar_convite():
+    d = corpo()
+    try:
+        email = auth.validar_email(d.get("email"))
+        cargo = str(d.get("cargo", "visualizador")).strip().lower()
+        if cargo not in auth.CARGOS:
+            raise ValueError("Cargo inválido para o convite.")
+        token = secrets.token_urlsafe(32)
+        agora = datetime.now().replace(microsecond=0)
+        expira = agora + timedelta(days=7)
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        usuario = usuario_atual()
+        with db.conectar() as c:
+            if c.execute("SELECT id FROM usuarios WHERE email = ? AND ativo = 1", (email,)).fetchone():
+                raise ValueError("Já existe um usuário ativo com este e-mail.")
+            if c.execute("SELECT id FROM convites WHERE email = ? AND usado_em IS NULL AND expira_em > ?",
+                         (email, agora.isoformat())).fetchone():
+                raise ValueError("Já existe um convite pendente para este e-mail.")
+            c.execute("INSERT INTO convites (email, cargo, token_hash, expira_em, criado_por, criado_em) "
+                      "VALUES (?, ?, ?, ?, ?, ?)",
+                      (email, cargo, token_hash, expira.isoformat(), usuario["email"], agora.isoformat()))
+        link = f"{url_base()}/convite?token={token}"
+        texto = (f"Você foi convidado para acessar o NEXO — Ponto de Conexão.\n"
+                 f"E-mail: {email}\nCargo inicial: {auth.CARGOS[cargo]}\n"
+                 f"Este convite expira em 7 dias e só pode ser utilizado uma vez.\n\n"
+                 f"Conclua seu cadastro: {link}\n")
+        try:
+            envio_email.enviar(email, "NEXO — Convite de acesso", texto)
+        except envio_email.ErroEmail:
+            with db.conectar() as c:
+                c.execute("DELETE FROM convites WHERE token_hash = ?", (token_hash,))
+            auth.registrar("convite_email_falhou", None, email, request.remote_addr)
+            return erro_auth("Não foi possível enviar o convite. Confira a configuração de e-mail.", 503)
+        auth.registrar("convite_criado", None, f"{email} · {cargo}", request.remote_addr)
+        return jsonify({"ok": True, "email": email, "cargo": cargo, "expira_em": expira.isoformat()}), 201
+    except (ValueError, auth.ErroAuth) as erro:
+        return erro_auth(erro)
+
+
+@app.delete("/api/convites/<int:convite_id>")
+@exige("gerenciar_usuarios")
+def api_excluir_convite(convite_id):
+    with db.conectar() as c:
+        cur = c.execute("DELETE FROM convites WHERE id = ? AND usado_em IS NULL", (convite_id,))
+    if not cur.rowcount:
+        return erro_auth("Convite pendente não encontrado.", 404)
+    auth.registrar("convite_revogado", None, str(convite_id), request.remote_addr)
+    return jsonify({"revogado": convite_id})
+
+
+@app.get("/convite")
+def pagina_convite():
+    return render_template("convite.html")
+
+
+@app.get("/auth/convite")
+def auth_consultar_convite():
+    try:
+        with db.conectar() as c:
+            convite = _convite_valido(c, request.args.get("token"))
+        return jsonify({"email": convite["email"], "cargo": convite["cargo"],
+                        "cargo_nome": auth.CARGOS[convite["cargo"]], "expira_em": convite["expira_em"]})
+    except (ValueError, KeyError) as erro:
+        return erro_auth(erro, 400)
+
+
+@app.post("/auth/convite/aceitar")
+def auth_aceitar_convite():
+    d = corpo()
+    try:
+        with db.conectar() as c:
+            convite = _convite_valido(c, d.get("token"))
+            email, cargo, convite_id = convite["email"], convite["cargo"], convite["id"]
+        if str(d.get("email", "")).strip().casefold() != email.casefold():
+            raise ValueError("O e-mail informado não corresponde ao convite.")
+        usuario = auth.cadastrar(d.get("documento"), d.get("nome"), email,
+                                 d.get("senha", ""), d.get("confirmacao", ""), cargo=cargo)
+        with db.conectar() as c:
+            atualizado = c.execute("UPDATE convites SET usado_em = ? "
+                                   "WHERE id = ? AND usado_em IS NULL",
+                                   (datetime.now().replace(microsecond=0).isoformat(), convite_id))
+            if not atualizado.rowcount:
+                raise ValueError("Este convite já foi utilizado.")
+        auth.registrar("convite_aceito", usuario["documento"], cargo, request.remote_addr)
+        iniciar_sessao(usuario)
+        return jsonify({"usuario": usuario}), 201
+    except (ValueError, auth.ErroAuth) as erro:
+        return erro_auth(erro)
 
 
 # ---------------------------------------------------------------- análise
