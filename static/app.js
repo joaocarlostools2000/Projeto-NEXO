@@ -911,6 +911,10 @@ const relatorios = (() => {
       const b = e.target.closest("button[data-rel]"); if(!b) return;
       ui.modal(itens[+b.dataset.rel][0], conteudo(+b.dataset.rel));
     });
+    el("relExportar").addEventListener("click", e=>{
+      const b=e.target.closest("button[data-formato]"); if(!b) return;
+      location.href="/api/relatorio?tipo=analise&formato="+encodeURIComponent(b.dataset.formato)+"&dias="+estado.periodo;
+    });
   }
   return {init};
 })();
