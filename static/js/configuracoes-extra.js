@@ -25,6 +25,16 @@ async function salvarConfiguracoesRisco(){
     ui.toast("Parâmetros de priorização salvos.");
   }catch(e){$("cfgRiscoErro").textContent=e.message;ui.toast(esc(e.message),true);}
 }
+  async function carregarBackups(){
+    const card=$("cardBackups");
+    if(!pode("gerenciar_usuarios")){card.hidden=true;return;}
+    card.hidden=false;
+    try{
+      const r=await api("/api/backups");
+      $("backupsBody").innerHTML=r.backups.map(b=>'<tr><td>'+esc(b.nome)+'</td><td>'+fmtHora(b.criado_em)+'</td><td>'+Math.max(1,Math.round(b.tamanho_bytes/1024))+' KB</td><td><a class="btn ghost sm" href="/api/backups/'+encodeURIComponent(b.nome)+'">Baixar</a></td></tr>').join("")||'<tr><td colspan="4" class="empty">Nenhum backup criado.</td></tr>';
+      $("backupErro").textContent="";
+    }catch(e){$("backupErro").textContent=e.message;}
+  }
 function init(){
   $("cfgRiscoSalvar").addEventListener("click",salvarConfiguracoesRisco);
   $("cfgRiscoPadrao").addEventListener("click",()=>{
@@ -52,16 +62,7 @@ function init(){
     const value=$(id).classList.contains("on");
     api("/api/preferencias",{method:"PUT",body:JSON.stringify({preferencias:{[key]:value}})}).catch(()=>{});
   }));
-  async function carregarBackups(){
-    const card=$("cardBackups");
-    if(!pode("gerenciar_usuarios")){card.hidden=true;return;}
-    card.hidden=false;
-    try{
-      const r=await api("/api/backups");
-      $("backupsBody").innerHTML=r.backups.map(b=>'<tr><td>'+esc(b.nome)+'</td><td>'+fmtHora(b.criado_em)+'</td><td>'+Math.max(1,Math.round(b.tamanho_bytes/1024))+' KB</td><td><a class="btn ghost sm" href="/api/backups/'+encodeURIComponent(b.nome)+'">Baixar</a></td></tr>').join("")||'<tr><td colspan="4" class="empty">Nenhum backup criado.</td></tr>';
-      $("backupErro").textContent="";
-    }catch(e){$("backupErro").textContent=e.message;}
-  }
+
   $("btnCriarBackup").addEventListener("click",async()=>{
     const botao=$("btnCriarBackup");
     botao.disabled=true;$("backupErro").textContent="";
