@@ -417,6 +417,26 @@
               <div class="switch"><div><p>Alertas de conta em análise</p><span>Mostra aviso quando uma simulação muda o status de uma conta</span></div><button class="toggle on" id="swAlerts"></button></div>
             </div></div>
         </div>
+        <div class="card mt">
+          <div class="card-head"><div><h3>Parâmetros das regras de priorização</h3><p>14 parâmetros editáveis; os valores são configurações acadêmicas ilustrativas</p></div></div>
+          <div class="card-body">
+            <div class="grid g2" id="cfgRisco"></div>
+            <p id="cfgRiscoErro" class="error-text" aria-live="polite"></p>
+            <div class="filters"><button class="btn" id="cfgRiscoSalvar">Salvar parâmetros</button><button class="btn ghost" id="cfgRiscoPadrao">Restaurar padrões</button></div>
+          </div>
+        </div>
+        <div class="card mt">
+          <div class="card-head"><div><h3>Preferências pessoais</h3><p>Configurações salvas por usuário</p></div></div>
+          <div class="card-body">
+            <div class="filters" id="cfgPreferencias">
+              <div class="field"><label for="prefPeriodo">Período padrão</label><select id="prefPeriodo" data-pref="periodo_padrao"><option value="0">Base completa</option><option value="7">7 dias</option><option value="30">30 dias</option><option value="90">90 dias</option></select></div>
+              <div class="field"><label for="prefPaleta">Paleta de cores</label><select id="prefPaleta" data-pref="paleta"><option value="padrao">Padrão</option><option value="daltonismo">Acessível a daltonismo</option></select></div>
+              <label class="switch"><span>Mostrar rótulos no grafo</span><input type="checkbox" data-pref-bool="rotulos_grafo"></label>
+              <button class="btn" id="cfgPreferenciasSalvar">Salvar preferências</button>
+            </div>
+            <div id="prefModal" hidden><button class="btn ghost sm" data-pref-padrao>Restaurar preferências padrão</button></div>
+          </div>
+        </div>
         <div class="card mt"><div class="card-head"><div><h3>Sobre esta versão</h3></div></div>
           <div class="card-body"><dl class="kv" id="sobre"></dl></div></div>
       </section>
