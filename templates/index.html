@@ -389,6 +389,18 @@
             <tbody id="usrBody"></tbody>
           </table></div>
         </div>
+        <div class="card mt">
+          <div class="card-head"><div><h3>Convidar novos usuários</h3><p>O convite é enviado por e-mail, vale por 7 dias e concede somente o cargo selecionado.</p></div></div>
+          <div class="card-body">
+            <form id="formConviteAdmin" class="filters">
+              <div class="field"><label for="conviteEmail">E-mail</label><input id="conviteEmail" type="email" required placeholder="pessoa@exemplo.com"></div>
+              <div class="field"><label for="conviteCargo">Cargo inicial</label><select id="conviteCargo" required></select></div>
+              <button class="btn" type="submit" id="conviteEnviar">Enviar convite</button>
+            </form>
+            <p id="conviteErro" class="error-text" aria-live="polite"></p>
+            <div class="table-wrap"><table><thead><tr><th>E-mail</th><th>Cargo</th><th>Criado em</th><th>Expira em</th><th>Situação</th><th></th></tr></thead><tbody id="convitesBody"></tbody></table></div>
+          </div>
+        </div>
         <div class="card mt"><div class="card-head"><div><h3>Permissões por cargo</h3><p>Aplicadas no servidor (API) e na interface</p></div></div>
           <div class="table-wrap" id="matrizPerm"></div></div>
       </section>
