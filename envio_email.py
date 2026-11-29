@@ -21,20 +21,36 @@ class ErroEmail(RuntimeError):
 
 
 def configuracao():
+    from nucleo.configuracao import carregar_configuracao
+    valores = carregar_configuracao(PASTA)
     cfg = configparser.ConfigParser()
     cfg.read(CONFIG, encoding="utf-8")
-    if not cfg.has_section("smtp") or not cfg.get("smtp", "host", fallback="").strip():
-        raise ErroEmail("Envio de e-mail não configurado. Preencha a seção [smtp] do config.ini.")
-    s = cfg["smtp"]
-    return {
-        "host": s.get("host").strip(),
-        "porta": s.getint("porta", 587),
-        "seguranca": s.get("seguranca", "starttls").strip().lower(),  # starttls | ssl | nenhuma
-        "usuario": s.get("usuario", "").strip(),
-        "senha": s.get("senha", ""),
-        "remetente": s.get("remetente", "").strip() or s.get("usuario", "").strip(),
-    }
+    ini = cfg["smtp"] if cfg.has_section("smtp") else {}
 
+    def obter(chave_env, chave_ini, padrao=""):
+        valor = valores.get(chave_env)
+        if valor is not None and str(valor).strip():
+            return str(valor).strip()
+        return ini.get(chave_ini, padrao).strip()
+
+    host = obter("SMTP_HOST", "host")
+    if not host:
+        raise ErroEmail("Envio de e-mail não configurado. Preencha SMTP_HOST no .env ou a seção [smtp] do config.ini.")
+    try:
+        porta = int(obter("SMTP_PORT", "porta", "587"))
+    except ValueError as erro:
+        raise ErroEmail("SMTP_PORT precisa ser um número inteiro.") from erro
+    if not 1 <= porta <= 65535:
+        raise ErroEmail("SMTP_PORT deve estar entre 1 e 65535.")
+    usuario = obter("SMTP_USER", "usuario")
+    return {
+        "host": host,
+        "porta": porta,
+        "seguranca": obter("SMTP_SECURITY", "seguranca", "starttls").lower(),
+        "usuario": usuario,
+        "senha": obter("SMTP_PASSWORD", "senha"),
+        "remetente": obter("SMTP_FROM", "remetente") or usuario,
+    }
 
 def enviar(destino, assunto, texto, html=None):
     c = configuracao()
