@@ -100,7 +100,7 @@ def buscar_cenario(usuario_id: int, cenario_id: int) -> dict | None:
 def excluir_cenario(usuario_id: int, cenario_id: int) -> bool:
     with db.conectar() as c:
         cur = c.execute("DELETE FROM cenarios WHERE usuario_id = ? AND id = ?", (usuario_id, cenario_id))
-        return getattr(c.bruta, "rowcount", 0) > 0
+        return cur.rowcount > 0
 
 def registrar_caso(conta_id: str, situacao: str, comentario: str, usuario: str) -> None:
     if len(str(comentario or "").strip()) < 5:
