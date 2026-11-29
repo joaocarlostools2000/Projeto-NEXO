@@ -146,7 +146,7 @@ const rede = (() => {
       el("focoCom").onchange=e=>{focoCom=e.target.value;grafo.configurar({focoCom});};
       el("paleta").onchange=e=>{paleta=e.target.value;grafo.configurar({paleta});legenda();};
       el("buscaConta")?.addEventListener("keydown",e=>{
-        if(e.key==="Enter"){const id=e.currentTarget.value.trim();if(estado.porId[id])grafo.focar(id);else ui.toast("Conta não encontrada na rede.",true);}
+        if(e.key==="Enter"){const id=e.currentTarget.value.trim().toUpperCase();if(estado.porId[id])grafo.focar(id);else ui.toast("Conta não encontrada na rede.",true);}
       });
       carregandoGrafo=null;
       return grafo;
