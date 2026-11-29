@@ -17,13 +17,13 @@ from functools import wraps
 from pathlib import Path
 
 from flask import (Flask, Response, jsonify, redirect, render_template, request,
-                   session, url_for)
+                   session, url_for, send_file)
 
 import auth
 import envio_email
 import db
 from banco.migracoes import migrar
-from banco import repositorio
+from banco import repositorio, backup as modulo_backup
 import main
 from . import google_oidc
 from nucleo.risco import avaliar_risco, validar_parametros, PARAMETROS_PADRAO, PARAMETROS_INFO
@@ -580,6 +580,39 @@ def auth_google_concluir():
         return erro_auth(erro, 400)
     except db.ErroIntegridade:
         return erro_auth("Esta identidade Google já está vinculada a outra conta.", 409)
+
+
+
+# ---------------------------------------------------------------- backups administrativos
+
+@app.get("/api/backups")
+@exige("gerenciar_usuarios")
+def api_listar_backups():
+    return jsonify({"backups": modulo_backup.listar_backups()})
+
+
+@app.post("/api/backups")
+@exige("gerenciar_usuarios")
+def api_criar_backup():
+    try:
+        arquivo = modulo_backup.criar_backup()
+    except (db.ErroBanco, OSError) as erro:
+        return erro_auth(f"Não foi possível criar o backup: {erro}", 503)
+    auth.registrar("backup_criado", None, arquivo.name, request.remote_addr)
+    return jsonify({"ok": True, "nome": arquivo.name, "tamanho_bytes": arquivo.stat().st_size}), 201
+
+
+@app.get("/api/backups/<nome>")
+@exige("gerenciar_usuarios")
+def api_baixar_backup(nome):
+    try:
+        arquivo = modulo_backup.obter_backup(nome)
+    except ValueError as erro:
+        return erro_auth(erro, 400)
+    except FileNotFoundError as erro:
+        return erro_auth(erro, 404)
+    tipo = "application/sql" if arquivo.suffix == ".sql" else "application/octet-stream"
+    return send_file(arquivo, mimetype=tipo, as_attachment=True, download_name=arquivo.name)
 
 
 # ---------------------------------------------------------------- convites de acesso
