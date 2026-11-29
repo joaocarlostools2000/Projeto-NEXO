@@ -63,7 +63,7 @@ assert c.post("/auth/verificar", json={"documento": CPF_ANA}).status_code == 400
 # ---- 1. CPF/CNPJ inválido e não cadastrado
 assert c.post("/auth/verificar", json={"documento": "123"}, headers=H).status_code == 400
 r = c.post("/auth/verificar", json={"documento": CNPJ}, headers=H).get_json()
-assert r == {"cadastrado": False, "tipo": "CNPJ", "documento": "11.222.333/0001-81"}
+assert r == {"cadastrado": False, "tipo": "CNPJ", "documento": "11.222.333/0001-81", "email_confirmado": None}
 
 # ---- 2. cadastro (sempre Visualizador) com validações
 ruim = c.post("/auth/cadastrar", headers=H, json={"documento": CNPJ, "nome": "Empresa X", "email": "x@x.com",
