@@ -662,6 +662,28 @@ const contas = (() => {
 const detalheConta = (() => {
   const nomes = {degree:"Degree", betweenness:"Betweenness", closeness:"Closeness", flow:"Flow", imbalance:"Imbalance"};
   const api = {atual:null, render};
+  async function carregarCaso(id){
+    const card=el("investigacaoCard");
+    try{
+      const r=await window.NEXO.api("/api/casos/"+encodeURIComponent(id));
+      card.hidden=false;
+      el("invSituacao").value=r.caso?.situacao||"pendente";
+      el("invHistorico").innerHTML=r.historico.map(h=>'<li><strong>'+esc(h.situacao)+'</strong> · '+esc(h.usuario)+' · '+fmtDataHora(h.criado_em)+'<p>'+esc(h.comentario)+'</p></li>').join("")||"<li>Nenhum registro de investigação para esta conta.</li>";
+      el("formInvest").onsubmit=async e=>{
+        e.preventDefault();
+        try{
+          await window.NEXO.api("/api/casos/"+encodeURIComponent(id),{method:"POST",body:JSON.stringify({
+            situacao:el("invSituacao").value,comentario:el("invComentario").value.trim()
+          })});
+          el("invComentario").value="";
+          await carregarCaso(id);
+          window.NEXO.ui.toast("Registro de investigação salvo.");
+        }catch(err){window.NEXO.ui.toast(esc(err.message),true);}
+      };
+    }catch(err){
+      card.hidden=true;
+    }
+  }
   function render(id){
     api.atual = id;
     const c = estado.porId[id], d = estado.dados, pesos = d.simulacao.pesos;
@@ -724,6 +746,17 @@ const detalheConta = (() => {
       <div class="card mt"><div class="card-head"><div><h3>Volume de transações ao longo do tempo</h3><p>Soma movimentada pela conta por semana (S-0 = semana da data de referência)</p></div></div>
         <div class="card-body"><div id="contaHist"></div></div></div>
 
+      <div class="card mt" id="investigacaoCard" hidden>
+        <div class="card-head"><div><h3>Investigação humana</h3><p>Registre a situação e o motivo da verificação; o indicador não constitui prova.</p></div></div>
+        <div class="card-body">
+          <form id="formInvest" class="form-grid">
+            <div class="field"><label for="invSituacao">Situação</label><select id="invSituacao"><option value="pendente">Pendente</option><option value="em_verificacao">Em verificação</option><option value="verificado">Verificado</option><option value="encerrado">Encerrado</option></select></div>
+            <div class="field" style="grid-column:1/-1"><label for="invComentario">Comentário (mínimo 5 caracteres)</label><textarea id="invComentario" rows="3" required></textarea></div>
+            <button class="btn" type="submit" id="invSalvar">Salvar registro</button>
+          </form>
+          <ul class="historico-inv" id="invHistorico"></ul>
+        </div>
+      </div>
       <p style="font-size:12px;color:var(--ink-3);margin-top:12px">* Score NEXO provisório. A fórmula definitiva será definida, documentada e validada matematicamente pela equipe.</p>`;
 
     const maxDias = Math.max(...d.transacoes.map(t=>t.dias), 0);
@@ -733,6 +766,7 @@ const detalheConta = (() => {
       return {rotulo:`S-${s}`, valor: tx.reduce((a,t)=>a+t.valor,0)};
     }).reverse();
     charts.barras(el("contaHist"), semanas);
+    carregarCaso(id);
   }
   return api;
 })();
