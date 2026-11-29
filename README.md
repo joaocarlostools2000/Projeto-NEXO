@@ -285,3 +285,15 @@ Rode primeiro: **`python diagnostico.py`**. Ele aponta o problema e a correção
 | POST | `/auth/convite/aceitar` | Público, token obrigatório |
 
 Para o envio, configure SMTP em `.env` ou na seção `[smtp]` de `config.ini`. Se o SMTP não estiver configurado ou falhar, o convite não fica ativo no banco.
+
+## Login com Google (opcional)
+
+O login externo utiliza OpenID Connect, Authorization Code e PKCE com desafio S256. O ID token é validado localmente com a chave pública RSA do Google (assinatura, emissor, audiência, expiração, nonce e e-mail verificado).
+
+Para habilitar:
+1. Crie um cliente OAuth 2.0 do tipo aplicação Web no Google Cloud Console.
+2. Cadastre como URI de redirecionamento autorizada `https://SEU-DOMINIO/auth/google/retorno`.
+3. Configure `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `GOOGLE_REDIRECT_URI` no ambiente ou na seção `[google]` do `config.ini`.
+4. Reinicie a aplicação. Sem essas credenciais, o botão de login Google não aparece.
+
+Na primeira autenticação, se o e-mail verificado ainda não estiver cadastrado, o usuário conclui o cadastro informando CPF/CNPJ e recebe o perfil Visualizador. Identidades Google são vinculadas pelo identificador imutável `sub`, não apenas pelo nome exibido.
