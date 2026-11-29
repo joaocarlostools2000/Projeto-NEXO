@@ -74,8 +74,11 @@ def conectar_mysql(com_banco=True):
         raise ErroBanco("PyMySQL não instalado. Rode: python -m pip install -r requirements.txt")
     if c["ssl_ca"] and not Path(c["ssl_ca"]).exists():
         raise ErroBanco(f"Certificado CA não encontrado: {c['ssl_ca']}. Baixe o 'CA certificate' no console do Aiven.")
-    # Aiven exige SSL; com o ca.pem o certificado do servidor é verificado.
-    ssl = {"ca": c["ssl_ca"]} if c["ssl_ca"] else {"check_hostname": False}
+    # Não aceitar TLS sem validação do certificado: o CA é obrigatório.
+    if not c["ssl_ca"]:
+        raise ErroBanco("DB_SSL_CA não configurado. Informe o caminho do certificado CA do MySQL/Aiven.")
+    # Aiven exige SSL; o certificado do servidor é verificado pelo CA informado.
+    ssl = {"ca": c["ssl_ca"], "check_hostname": True}
     try:
         return pymysql.connect(host=c["host"], port=c["porta"], user=c["usuario"], password=c["senha"],
                                database=c["banco"] if com_banco else None, ssl=ssl,
