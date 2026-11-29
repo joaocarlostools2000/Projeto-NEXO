@@ -274,6 +274,12 @@ def erro_auth(erro, status=400):
 
 # ---------------------------------------------------------------- páginas
 
+@app.get("/health")
+def health():
+    """Verificação pública simples para confirmar que o processo web está ativo."""
+    return jsonify({"status": "ok", "servico": "nexo"})
+
+
 @app.get("/")
 def index():
     """Página pública de apresentação do NEXO."""
