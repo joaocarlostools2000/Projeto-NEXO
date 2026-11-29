@@ -116,6 +116,15 @@ assert adm.post("/auth/entrar", headers=H, json={"documento": CPF_ADMIN, "senha"
 assert adm.get("/api/importacao/modelo").status_code == 200
 matrizes = adm.get("/api/matrizes")
 assert matrizes.status_code == 200 and "L_simetrica" in matrizes.get_json()["matrizes"]
+contas_api = adm.get("/api/contas?pagina=1&limite=5")
+assert contas_api.status_code == 200 and len(contas_api.get_json()["contas"]) == 5
+assert contas_api.get_json()["paginacao"]["total"] == 40
+transacoes_api = adm.get("/api/transacoes?pagina=1&limite=10")
+assert transacoes_api.status_code == 200 and len(transacoes_api.get_json()["transacoes"]) == 10
+recorte = adm.get("/api/transacoes?inicio=2026-11-01&fim=2026-11-30&min=0")
+assert recorte.status_code == 200
+assert adm.get("/api/resultados?inicio=2026-11-01&fim=2026-11-30").status_code == 200
+assert adm.get("/api/transacoes?inicio=2026-12-31&fim=2026-01-01").status_code == 400
 origem = BASE_CONTAS[0]["id_conta"]
 destino = BASE_CONTAS[1]["id_conta"]
 validacao = adm.post("/api/transacoes/validar", headers=H, json={
