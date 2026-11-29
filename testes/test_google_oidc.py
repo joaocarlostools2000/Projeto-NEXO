@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlparse
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
-from app import google_oidc
+import app.google_oidc as google_oidc
 
 
 def b64(data):
