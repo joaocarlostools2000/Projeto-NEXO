@@ -46,6 +46,7 @@ jobs:
           node --input-type=module --check < static/js/configuracoes-extra.js
           node --input-type=module --check < static/js/seguranca-conta.js
           node --input-type=module --check < static/js/arquitetura.js
+          node --input-type=module --check < static/js/rede.js
           node --input-type=module --check < static/vendor/cytoscape/cytoscape.esm.min.mjs
           grep -q 'Gh.version="3.34.4"' static/vendor/cytoscape/cytoscape.esm.min.mjs
           sha256sum static/vendor/cytoscape/cytoscape.esm.min.mjs
