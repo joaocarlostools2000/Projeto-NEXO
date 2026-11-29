@@ -265,6 +265,13 @@ def erro_auth(erro, status=400):
 
 @app.get("/")
 def index():
+    """Página pública de apresentação do NEXO."""
+    return render_template("inicio.html")
+
+
+@app.get("/app")
+def aplicacao():
+    """Área de análise protegida por autenticação."""
     if usuario_atual() is None:
         return redirect(url_for("pagina_login"))
     return render_template("index.html")
@@ -273,7 +280,7 @@ def index():
 @app.get("/login")
 def pagina_login():
     if usuario_atual() is not None:
-        return redirect(url_for("index"))
+        return redirect(url_for("aplicacao"))
     return render_template("login.html")
 
 
