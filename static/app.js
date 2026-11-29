@@ -324,7 +324,7 @@ const rede = (() => {
       });
       el("zIn").onclick=()=>grafo.aproximar();
       el("zOut").onclick=()=>grafo.afastar();
-      el("zReset").onclick=()=>grafo.ajustar();
+      el("zFit").onclick=()=>grafo.ajustar();
       el("corPor").onchange=e=>{corPor=e.target.value;grafo.configurar({corPor});legenda();};
       el("focoCom").onchange=e=>{focoCom=e.target.value;grafo.configurar({focoCom});};
       el("paleta").onchange=e=>{paleta=e.target.value;grafo.configurar({paleta});legenda();};
