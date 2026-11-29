@@ -90,7 +90,7 @@ enviando(el("etapa-documento"), async () => {
 /* ---------- 2. entrar ---------- */
 enviando(el("etapa-senha"), async () => {
   await post("/auth/entrar", {documento: estado.documento, senha: el("senhaInput").value});
-  location.href = "/";
+  location.href = "/app";
 });
 
 /* ---------- 3. cadastrar ---------- */
@@ -98,7 +98,7 @@ regrasSenha(el("cadSenha"), el("cadRegras"));
 enviando(el("etapa-cadastro"), async () => {
   await post("/auth/cadastrar", {documento: estado.documento, nome: el("cadNome").value, email: el("cadEmail").value,
                                  senha: el("cadSenha").value, confirmacao: el("cadConf").value});
-  location.href = "/";
+  location.href = "/app";
 });
 
 /* ---------- 4. esqueci minha senha ---------- */
