@@ -2,7 +2,7 @@
    NEXO — interface web (ES Module)
    ========================================================= */
 import {esc, fmtBRL, fmtNum, fmtData, paraData, classeStatus, pill,
-        corStatus, CORES_COM, corCom} from "./js/core.js";
+        corCom} from "./js/core.js";
 import {criarApi} from "./js/api.js";
 import {estado} from "./js/state.js";
 import {criarSessao, PERMISSAO_PAGINA} from "./js/session.js";
