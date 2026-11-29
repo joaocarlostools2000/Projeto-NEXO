@@ -1,25 +1,12 @@
 /* =========================================================
-   NEXO — simulador web
-   Camadas: api → estado → charts → views → router
-   Todas as métricas vêm do backend Python (app.py → main.py).
+   NEXO — interface web (ES Module)
    ========================================================= */
+import {esc, fmtBRL, fmtNum, fmtData, paraData, classeStatus, pill,
+        corStatus, CORES_COM, corCom} from "./js/core.js";
+
 const NEXO = (() => {
 "use strict";
-
-/* ---------------------------------------------------------
-   1. UTILIDADES
-   --------------------------------------------------------- */
 const el = id => document.getElementById(id);
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const fmtBRL = v => (+v).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
-const fmtNum = (v,d=2) => (+v).toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d});
-const fmtData = iso => iso ? iso.split("-").reverse().join("/") : "—";
-const paraData = iso => { const [a,m,d] = iso.split("-").map(Number); return new Date(a, m-1, d); };
-const classeStatus = s => s==="Alta relevância" ? "alta" : s==="Em análise" ? "analise" : s==="Revisar" ? "revisar" : "normal";
-const pill = s => `<span class="pill ${classeStatus(s)}">${esc(s)}</span>`;
-const corStatus = s => s==="Alta relevância" ? "var(--red)" : s==="Em análise" ? "var(--amber)" : "var(--blue)";
-const CORES_COM = ["#1B5FA8","#D99311","#1E7A5A","#C2263C","#7B4FC4","#0E8A9A","#B5578A","#6B7D1E","#8A5A2B","#4A5A6E","#2F9E44","#E8590C"];
-const corCom = n => CORES_COM[(n-1) % CORES_COM.length];
 
 const ui = {
   modal(titulo, html){ el("modalTitle").textContent = titulo; el("modalBody").innerHTML = html; el("overlay").classList.add("open"); },
