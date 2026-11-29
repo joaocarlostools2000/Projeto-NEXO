@@ -133,3 +133,51 @@ def salvar_cache(assinatura: str, resultado: dict) -> None:
         c.execute("DELETE FROM analises_cache WHERE assinatura = ?", (assinatura,))
         c.execute("INSERT INTO analises_cache (assinatura, resultado, criado_em) VALUES (?, ?, ?)",
                   (assinatura, conteudo, agora))
+
+def listar_casos() -> list[dict]:
+    with db.conectar() as c:
+        linhas = c.execute("SELECT conta_id, situacao, atualizado_por, atualizado_em FROM casos ORDER BY atualizado_em DESC").fetchall()
+    return [dict(x) for x in linhas]
+
+def obter_caso(conta_id: str) -> dict | None:
+    with db.conectar() as c:
+        linha = c.execute("SELECT conta_id, situacao, atualizado_por, atualizado_em FROM casos WHERE conta_id = ?",
+                          (conta_id,)).fetchone()
+    return dict(linha) if linha else None
+
+def carregar_parametros_risco() -> dict:
+    with db.conectar() as c:
+        linhas = c.execute("SELECT chave, valor FROM parametros_risco").fetchall()
+    return {x["chave"]: json.loads(x["valor"]) for x in linhas}
+
+def salvar_parametros_risco(parametros: dict) -> None:
+    agora = _agora()
+    with db.conectar() as c:
+        for chave, valor in parametros.items():
+            c.execute("DELETE FROM parametros_risco WHERE chave = ?", (chave,))
+            c.execute("INSERT INTO parametros_risco (chave, valor, atualizado_em) VALUES (?, ?, ?)",
+                      (chave, json.dumps(valor, ensure_ascii=False), agora))
+
+def carregar_regras_modalidade() -> dict:
+    with db.conectar() as c:
+        linhas = c.execute("SELECT regra, acao FROM regras_modalidade").fetchall()
+    return {x["regra"]: {"acao": x["acao"]} for x in linhas}
+
+def salvar_regra_modalidade(regra: str, acao: str) -> None:
+    agora = _agora()
+    with db.conectar() as c:
+        c.execute("DELETE FROM regras_modalidade WHERE regra = ?", (regra,))
+        c.execute("INSERT INTO regras_modalidade (regra, acao, atualizado_em) VALUES (?, ?, ?)",
+                  (regra, acao, agora))
+
+def carregar_preferencias(usuario_id: int) -> dict:
+    with db.conectar() as c:
+        linhas = c.execute("SELECT chave, valor FROM preferencias WHERE usuario_id = ?", (usuario_id,)).fetchall()
+    return {x["chave"]: json.loads(x["valor"]) for x in linhas}
+
+def salvar_preferencias(usuario_id: int, preferencias: dict) -> None:
+    with db.conectar() as c:
+        for chave, valor in preferencias.items():
+            c.execute("DELETE FROM preferencias WHERE usuario_id = ? AND chave = ?", (usuario_id, chave))
+            c.execute("INSERT INTO preferencias (usuario_id, chave, valor) VALUES (?, ?, ?)",
+                      (usuario_id, chave, json.dumps(valor, ensure_ascii=False)))
