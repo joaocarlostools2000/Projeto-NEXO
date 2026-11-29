@@ -137,6 +137,63 @@ def resumo_contas(dados):
     return {c["id"]: {"score": c["score"], "status": c["status"], "ranking": c["ranking"],
                       "com": c["com"], "degree": c["degree"]} for c in dados["contas"]}
 
+def filtros_transacoes(linhas, args):
+    """Aplica filtros validados à lista de transações sem alterar a base original."""
+    inicio_txt = args.get("inicio") or args.get("start")
+    fim_txt = args.get("fim") or args.get("end")
+    tipo_txt = args.get("tipos") or args.get("types")
+    valor_min_txt = args.get("min") or args.get("valor_min")
+    valor_max_txt = args.get("max") or args.get("valor_max")
+    try:
+        inicio = date.fromisoformat(inicio_txt) if inicio_txt else None
+        fim = date.fromisoformat(fim_txt) if fim_txt else None
+        minimo = float(str(valor_min_txt).replace(",", ".")) if valor_min_txt not in (None, "") else None
+        maximo = float(str(valor_max_txt).replace(",", ".")) if valor_max_txt not in (None, "") else None
+    except (TypeError, ValueError):
+        raise ValueError("Filtros inválidos: use datas AAAA-MM-DD e valores numéricos.")
+    if inicio and fim and inicio > fim:
+        raise ValueError("A data inicial não pode ser posterior à data final.")
+    if (minimo is not None and minimo < 0) or (maximo is not None and maximo < 0):
+        raise ValueError("Os valores mínimo e máximo não podem ser negativos.")
+    if minimo is not None and maximo is not None and minimo > maximo:
+        raise ValueError("O valor mínimo não pode ser maior que o máximo.")
+    tipos = {x.strip().casefold() for x in tipo_txt.split(",") if x.strip()} if tipo_txt else set()
+    resultado = []
+    for t in linhas:
+        data_tx = date.fromisoformat(t["data"])
+        valor = float(t["valor"])
+        tipo = str(t.get("tipo", t.get("tipo_transacao", ""))).casefold()
+        if inicio and data_tx < inicio: continue
+        if fim and data_tx > fim: continue
+        if tipos and tipo not in tipos: continue
+        if minimo is not None and valor < minimo: continue
+        if maximo is not None and valor > maximo: continue
+        resultado.append(dict(t))
+    return resultado
+
+
+def resultados_com_filtros(args):
+    """Recalcula a análise sobre o recorte selecionado, mantendo todas as contas."""
+    simuladas = simuladas_usuario()
+    linhas = [linha_csv(t) for t in BASE_TRANSACOES] + simuladas
+    filtradas = filtros_transacoes(linhas, args)
+    contas, transacoes = main.validar_dados(BASE_CONTAS, filtradas)
+    dados = main.calcular(contas, transacoes)
+    ids_simulados = {s["id_transacao"] for s in simuladas}
+    for t in dados["transacoes"]:
+        t["simulada"] = t["id"] in ids_simulados
+    dados["filtros"] = {
+        "inicio": args.get("inicio") or args.get("start"),
+        "fim": args.get("fim") or args.get("end"),
+        "tipos": args.get("tipos") or args.get("types"),
+        "min": args.get("min") or args.get("valor_min"),
+        "max": args.get("max") or args.get("valor_max"),
+        "transacoes_encontradas": len(filtradas),
+    }
+    return dados
+
+
+
 
 # ---------------------------------------------------------------- sessão e permissões
 
@@ -377,8 +434,12 @@ def api_auditoria():
 @app.get("/api/resultados")
 @exige("consultar")
 def api_resultados():
-    with trava:
-        dados = resultados(dias_param())
+    filtros = any(request.args.get(k) for k in ("inicio", "fim", "start", "end", "tipos", "types", "min", "max", "valor_min", "valor_max"))
+    try:
+        with trava:
+            dados = resultados_com_filtros(request.args) if filtros else resultados(dias_param())
+    except ValueError as erro:
+        return erro_auth(erro, 400)
         dados["risco"] = avaliar_risco(dados, parametros_risco)
         simuladas = simuladas_usuario()
         instituicoes = atribuir_instituicoes(BASE_CONTAS, [
@@ -406,6 +467,60 @@ def api_matrizes():
     return jsonify({"matrizes": dados["matrizes"],
                     "espectral": dados["espectral"],
                     "ordem_contas": dados["matrizes"]["ordem_contas"]})
+
+
+@app.get("/api/contas")
+@exige("consultar")
+def api_listar_contas():
+    with trava:
+        dados = resultados(dias_param())
+    contas = dados["contas"]
+    busca = request.args.get("q", "").strip().casefold()
+    status = request.args.get("status", "").strip().casefold()
+    if busca:
+        contas = [x for x in contas if busca in str(x["id"]).casefold()]
+    if status:
+        contas = [x for x in contas if status in str(x["status"]).casefold()]
+    try:
+        pagina = max(1, int(request.args.get("pagina", 1)))
+        limite = min(100, max(1, int(request.args.get("limite", 25))))
+    except ValueError:
+        return erro_auth("Página e limite precisam ser números inteiros.", 400)
+    total = len(contas)
+    inicio = (pagina - 1) * limite
+    return jsonify({"contas": contas[inicio:inicio + limite], "paginacao": {
+        "pagina": pagina, "limite": limite, "total": total,
+        "paginas": (total + limite - 1) // limite
+    }})
+
+
+@app.get("/api/transacoes")
+@exige("consultar")
+def api_listar_transacoes():
+    try:
+        with trava:
+            dados = resultados_com_filtros(request.args)
+    except ValueError as erro:
+        return erro_auth(erro, 400)
+    transacoes = dados["transacoes"]
+    conta = request.args.get("conta", "").strip().casefold()
+    if conta:
+        transacoes = [t for t in transacoes if conta in str(t["de"]).casefold()
+                      or conta in str(t["para"]).casefold()]
+    busca = request.args.get("q", "").strip().casefold()
+    if busca:
+        transacoes = [t for t in transacoes if busca in str(t["id"]).casefold()]
+    try:
+        pagina = max(1, int(request.args.get("pagina", 1)))
+        limite = min(200, max(1, int(request.args.get("limite", 50))))
+    except ValueError:
+        return erro_auth("Página e limite precisam ser números inteiros.", 400)
+    total = len(transacoes)
+    inicio = (pagina - 1) * limite
+    return jsonify({"transacoes": transacoes[inicio:inicio + limite], "paginacao": {
+        "pagina": pagina, "limite": limite, "total": total,
+        "paginas": (total + limite - 1) // limite
+    }, "filtros": dados.get("filtros", {})})
 
 
 @app.post("/api/transacoes/validar")
