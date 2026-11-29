@@ -1060,10 +1060,26 @@ const usuarios = (() => {
       ${Object.entries(estado.permissoes).map(([p,cs])=>`<tr><td>${nomes[p]||p}</td>${cargos.map(c=>`<td style="text-align:center">${cs.includes(c)?'<b style="color:var(--green)">✓</b>':'<span style="color:var(--ink-3)">—</span>'}</td>`).join("")}</tr>`).join("")}
       </tbody></table>`;
   }
+  async function carregarConvites(){
+    const {convites} = await api("/api/convites");
+    const agora = Date.now();
+    el("convitesBody").innerHTML = convites.map(c => {
+      const expirado = new Date(c.expira_em).getTime() <= agora;
+      const situacao = c.usado_em ? "Utilizado" : expirado ? "Expirado" : "Pendente";
+      return `<tr><td>${esc(c.email)}</td><td>${esc(estado.cargos[c.cargo] || c.cargo)}</td>
+        <td>${fmtDataHora(c.criado_em)}</td><td>${fmtDataHora(c.expira_em)}</td>
+        <td>${situacao}</td><td>${!c.usado_em ? `<button class="btn ghost sm" data-revogar-convite="${c.id}">Revogar</button>` : "—"}</td></tr>`;
+    }).join("") || `<tr><td colspan="6" class="empty">Nenhum convite registrado.</td></tr>`;
+  }
   async function carregar(){
     if(!pode("gerenciar_usuarios")) return;
-    try{ lista = (await api("/api/usuarios")).usuarios; render(); matriz(); }
-    catch(err){ ui.toast(esc(err.message), true); }
+    try{
+      lista = (await api("/api/usuarios")).usuarios;
+      render(); matriz();
+      const cargo = el("conviteCargo");
+      cargo.innerHTML = Object.entries(estado.cargos).map(([k,v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("");
+      await carregarConvites();
+    } catch(err){ ui.toast(esc(err.message), true); }
   }
   async function alterar(id, dados){
     try{
@@ -1079,6 +1095,29 @@ const usuarios = (() => {
     });
     el("usrBody").addEventListener("click", e=>{
       const b = e.target.closest("[data-ativo]"); if(b) alterar(b.dataset.ativo, {ativo: b.dataset.valor==="true"});
+    });
+    el("formConviteAdmin").addEventListener("submit", async e=>{
+      e.preventDefault();
+      const botao = el("conviteEnviar"), erro = el("conviteErro");
+      botao.disabled = true; erro.textContent = "";
+      try{
+        const r = await api("/api/convites", {method:"POST", body:JSON.stringify({
+          email:el("conviteEmail").value, cargo:el("conviteCargo").value
+        })});
+        el("conviteEmail").value = "";
+        ui.toast(`Convite enviado para ${esc(r.email)}.`);
+        await carregarConvites();
+      } catch(err){ erro.textContent = err.message; }
+      finally{ botao.disabled = false; }
+    });
+    el("convitesBody").addEventListener("click", async e=>{
+      const b = e.target.closest("[data-revogar-convite]");
+      if(!b) return;
+      try{
+        await api(`/api/convites/${b.dataset.revogarConvite}`, {method:"DELETE"});
+        ui.toast("Convite revogado.");
+        await carregarConvites();
+      } catch(err){ ui.toast(esc(err.message), true); }
     });
   }
   return {init, carregar};
