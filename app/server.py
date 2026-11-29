@@ -444,24 +444,24 @@ def api_resultados():
     try:
         with trava:
             dados = resultados_com_filtros(request.args) if filtros else resultados(dias_param())
+            dados["risco"] = avaliar_risco(dados, parametros_risco)
+            simuladas = simuladas_usuario()
+            instituicoes = atribuir_instituicoes(BASE_CONTAS, [
+                *BASE_TRANSACOES,
+                *[{"de": s["conta_origem"], "para": s["conta_destino"],
+                   "tipo": s["tipo_transacao"]} for s in simuladas],
+            ])
+            dados["bancario"] = {
+                "regras": regras_bancarias,
+                "instituicoes": instituicoes,
+                "aviso": "Instituições fictícias e regras de simulação acadêmica; não representam políticas bancárias reais.",
+            }
+            dados["base"] = {
+                "contas": len(BASE_CONTAS), "transacoes": len(BASE_TRANSACOES),
+                "fonte": FONTE_DADOS, "importada": BASE_IMPORTADA,
+            }
     except ValueError as erro:
         return erro_auth(erro, 400)
-        dados["risco"] = avaliar_risco(dados, parametros_risco)
-        simuladas = simuladas_usuario()
-        instituicoes = atribuir_instituicoes(BASE_CONTAS, [
-            *BASE_TRANSACOES,
-            *[{"de": s["conta_origem"], "para": s["conta_destino"],
-               "tipo": s["tipo_transacao"]} for s in simuladas],
-        ])
-        dados["bancario"] = {
-            "regras": regras_bancarias,
-            "instituicoes": instituicoes,
-            "aviso": "Instituições fictícias e regras de simulação acadêmica; não representam políticas bancárias reais.",
-        }
-        dados["base"] = {
-            "contas": len(BASE_CONTAS), "transacoes": len(BASE_TRANSACOES),
-            "fonte": FONTE_DADOS, "importada": BASE_IMPORTADA,
-        }
     return jsonify(dados)
 
 
