@@ -101,7 +101,10 @@ O frontend usa ES Modules nativos sem npm/bundler. Os módulos em `static/js/` s
 | Contas em análise | Ranking pelo Score com filtros |
 | Detalhe da conta | Métricas, composição do score, entradas/saídas, volume semanal e histórico de verificação humana |
 | Simulador | Inserir transação → validação bancária simulada → recálculo e tabela de impacto; simulações persistidas por usuário |
-| Indicadores de risco | Dez regras explicáveis, evidências, pontuação configurável e aviso de verificação humana |\n| Cenários e comparação | Salvar/restaurar cenários por usuário e comparar análises por membros das comunidades |\n| Importação | Prévia de XLSX/CSV, mapeamento de colunas, anonimização e confirmação da troca da base |\n| Relatórios | PDF, XLSX, CSV, DOCX, PPTX e JSON, com gráficos e tabelas |
+| Indicadores de risco | Dez regras explicáveis, evidências, pontuação configurável e aviso de verificação humana |
+| Cenários e comparação | Salvar/restaurar cenários por usuário e comparar análises por membros das comunidades |
+| Importação | Prévia de XLSX/CSV, mapeamento de colunas, anonimização e confirmação da troca da base |
+| Relatórios | PDF, XLSX, CSV, DOCX, PPTX e JSON, com gráficos e tabelas |
 | Arquitetura / Configurações | Fluxo do sistema, parâmetros de risco, preferências e modalidades bancárias fictícias |
 
 O filtro de período (7/15/30 dias/base completa) **recalcula as métricas no backend**
