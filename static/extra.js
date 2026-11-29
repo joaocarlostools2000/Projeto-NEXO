@@ -67,9 +67,12 @@ async function compararCenarios(){
 $("cnSalvar").addEventListener("click",salvarCenario);
 $("cenariosAtualizar").addEventListener("click",carregarCenarios);
 $("cmpExecutar").addEventListener("click",compararCenarios);
-$("cmpExportar").addEventListener("click",()=>{
+$("cmpExportar").addEventListener("click",e=>{
+  const botao=e.target.closest("button[data-formato]");
+  if(!botao)return;
   const a=$("cmpA").value,b=$("cmpB").value;
-  location.href="/api/relatorio?tipo=comparacao&formato=json&a="+encodeURIComponent(a)+"&b="+encodeURIComponent(b);
+  location.href="/api/relatorio?tipo=comparacao&formato="+encodeURIComponent(botao.dataset.formato)+
+    "&a="+encodeURIComponent(a)+"&b="+encodeURIComponent(b);
 });
 $("cenariosLista").addEventListener("click",async e=>{
   const ver=e.target.closest("[data-ver-cenario]");
