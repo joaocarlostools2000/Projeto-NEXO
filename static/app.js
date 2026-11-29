@@ -4,6 +4,7 @@
 import {esc, fmtBRL, fmtNum, fmtData, paraData, classeStatus, pill,
         corStatus, CORES_COM, corCom} from "./js/core.js";
 import {criarApi} from "./js/api.js";
+import {estado} from "./js/state.js";
 
 const NEXO = (() => {
 "use strict";
@@ -23,12 +24,6 @@ const ui = {
 /* ---------------------------------------------------------
    2. API E ESTADO
    --------------------------------------------------------- */
-const estado = {
-  usuario: null, cargos: {}, permissoes: {},
-  periodo: 0, dados: null, porId: {}, matrizes: null, espectral: null, limiares: {analise:45, alta:70},
-  destaque: new Set(), ultimoImpacto: null
-};
-
 const api = criarApi({
   carregando: ativo => el("loading").classList.toggle("on", ativo),
   aoNaoAutorizado: () => { location.href = "/login"; }
