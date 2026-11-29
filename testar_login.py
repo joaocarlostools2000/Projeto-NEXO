@@ -119,6 +119,15 @@ upload = adm.post("/api/importacao/previa", headers=H,
                   data={"arquivo": (io.BytesIO(csv_importacao), "transacoes.csv"), "mascarar": "true"},
                   content_type="multipart/form-data")
 assert upload.status_code == 200 and upload.get_json()["mascarado"]
+previa = upload.get_json()
+confirmacao = adm.post("/api/importacao/confirmar", headers=H, json={
+    "aceite": True, "nome_arquivo": "transacoes.csv",
+    "contas": previa["contas"], "transacoes": previa["transacoes"]
+})
+assert confirmacao.status_code == 200 and confirmacao.get_json()["transacoes"] == 1
+assert adm.get("/api/base").get_json()["importada"] is True
+demo = adm.post("/api/base/demonstracao", headers=H)
+assert demo.status_code == 200 and demo.get_json()["contas"] == 40 and demo.get_json()["transacoes"] == 160
 ana = auth.cadastrar(CPF_ANA, "Ana Analista", "ana@nexo.test", "Senha123", "Senha123")
 u = cliente()
 u.post("/auth/entrar", headers=H, json={"documento": CPF_ANA, "senha": "Senha123"})
