@@ -255,191 +255,96 @@ const transacoes = (() => {
    6. REDE DE TRANSAÇÕES (layout de forças animado + SVG)
    --------------------------------------------------------- */
 const rede = (() => {
-  const W=1000, H=620;
-  let nos = [], arestas = [], zoom = 1, mostrarRotulos = true, corPor = "status", focoCom = "";
-  let arrastando = null, animacao = null;
-  const posicoes = {};   // mantém posições entre recálculos: a rede "se move" após uma simulação
-
-  function preparar(reiniciar=false){
-    const d = estado.dados, nCom = d.comunidades.length || 1;
-    nos = d.contas.map((c,i)=>{
-      const p = !reiniciar && posicoes[c.id];
-      if(p) return {...c, x:p.x, y:p.y};
-      // posição inicial agrupada por comunidade para o layout convergir mais rápido
-      const a = ((c.com-1)/nCom)*Math.PI*2, j = (i*2.399)%(Math.PI*2);
-      return {...c, x: W/2 + Math.cos(a)*260 + Math.cos(j)*45, y: H/2 + Math.sin(a)*200 + Math.sin(j)*45};
-    });
-    const porId = Object.fromEntries(nos.map(n=>[n.id,n]));
-    const simuladas = new Set(d.transacoes.filter(t=>t.simulada).map(t=>t.de+">"+t.para));
-    arestas = d.rede.arestas.map(a=>({de:porId[a.de], para:porId[a.para], qtd:a.quantidade, valor:a.valor_total,
-      sim: simuladas.has(a.de+">"+a.para)}));
-  }
-
-  // Fruchterman–Reingold, executado em pequenos passos por quadro (animação)
-  function passo(temp){
-    const k = Math.sqrt((W*H)/nos.length)*0.50;
-    nos.forEach(v=>{v.dx=0; v.dy=0;});
-    for(let i=0;i<nos.length;i++) for(let j=i+1;j<nos.length;j++){
-      const a=nos[i], b=nos[j];
-      let dx=a.x-b.x, dy=a.y-b.y, d=Math.hypot(dx,dy)||0.01;
-      // repulsão extra quando os círculos (e rótulos) se sobrepõem
-      const f = (k*k)/d * (d < raio(a)+raio(b)+22 ? 4 : 1); dx/=d; dy/=d;
-      a.dx+=dx*f; a.dy+=dy*f; b.dx-=dx*f; b.dy-=dy*f;
-    }
-    arestas.forEach(e=>{
-      let dx=e.de.x-e.para.x, dy=e.de.y-e.para.y, d=Math.hypot(dx,dy)||0.01;
-      const f=(d*d)/k; dx/=d; dy/=d;
-      e.de.dx-=dx*f; e.de.dy-=dy*f; e.para.dx+=dx*f; e.para.dy+=dy*f;
-    });
-    nos.forEach(v=>{
-      // leve gravidade ao centro: componentes desconexas não fogem da tela
-      v.dx += (W/2-v.x)*0.25; v.dy += (H/2-v.y)*0.45;
-      if(arrastando && arrastando.no===v) return;
-      const d = Math.hypot(v.dx,v.dy)||0.01;
-      v.x = Math.max(55, Math.min(W-90, v.x + (v.dx/d)*Math.min(d,temp)));
-      v.y = Math.max(45, Math.min(H-45, v.y + (v.dy/d)*Math.min(d,temp)));
-      posicoes[v.id] = {x:v.x, y:v.y};
-    });
-  }
-
-  function animar(iteracoes=300, temp0=W/10){
-    cancelAnimationFrame(animacao);
-    let it = 0, temp = temp0;
-    const quadro = () => {
-      for(let s=0; s<6 && it<iteracoes; s++, it++){ passo(temp); temp *= 0.985; }
-      desenhar();
-      if(it<iteracoes) animacao = requestAnimationFrame(quadro);
-    };
-    quadro();
-  }
-
-  const raio = n => 8 + Math.min(n.degree,14)*1.25;
-  const corNo = n => corPor==="com" ? corCom(n.com) : corStatus(estado.porId[n.id].status);
-
-  function desenhar(){
-    const svg = el("graph");
-    if(!nos.length) return;
-    const maior = nos.reduce((a,b)=>a.score>b.score?a:b);
-    const cores = ["var(--ink-3)","var(--amber)","var(--red)","var(--green)"];
-    const defs = `<defs>${cores.map((c,i)=>
-        `<marker id="seta${i}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-           <path d="M0,0 L10,5 L0,10 Z" fill="${c}"/></marker>`).join("")}</defs>`;
-    const apagado = n => focoCom && String(n.com)!==focoCom;
-
-    const linhas = arestas.map(e=>{
-      const r2 = raio(e.para)+6, dx=e.para.x-e.de.x, dy=e.para.y-e.de.y, d=Math.hypot(dx,dy)||1;
-      const x2 = e.para.x - (dx/d)*r2, y2 = e.para.y - (dy/d)*r2;
-      const x1 = e.de.x + (dx/d)*(raio(e.de)+2), y1 = e.de.y + (dy/d)*(raio(e.de)+2);
-      const st = [estado.porId[e.de.id].status, estado.porId[e.para.id].status];
-      let alerta = st.includes("Alta relevância") ? 2 : st.includes("Em análise") ? 1 : 0;
-      if(e.sim) alerta = 3;
-      const cor = ["var(--line)","var(--amber)","var(--red)","var(--green)"][alerta];
-      const op = (apagado(e.de)||apagado(e.para)) ? .12 : .85;
-      return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"
-        stroke="${cor}" stroke-width="${e.sim?3:1 + Math.min(e.valor/15000,2.2)}" ${e.sim?'stroke-dasharray="6 4"':""} marker-end="url(#seta${alerta})" opacity="${op}"><title>${e.de.id} → ${e.para.id}: ${e.qtd} transação(ões) · ${fmtBRL(e.valor)}</title></line>`;
-    }).join("");
-
-    const circulos = nos.map(n=>{
-      const r = raio(n), destaque = n.id===maior.id || estado.destaque.has(n.id);
-      const cor = corNo(n);
-      return `<g class="node" data-id="${n.id}" transform="translate(${n.x.toFixed(1)},${n.y.toFixed(1)})" opacity="${apagado(n)?.18:1}">
-        ${destaque?`<circle r="${r+7}" fill="none" stroke="${estado.destaque.has(n.id)?"var(--green)":cor}" stroke-width="2" opacity=".6"/>`:""}
-        <circle r="${r}" fill="${cor}" stroke="var(--surface)" stroke-width="2.5"/>
-        <text y="3.5" text-anchor="middle" style="fill:#fff" font-size="9">${n.degree}</text>
-        ${mostrarRotulos?`<text y="${r+12}" text-anchor="middle">${n.id}</text>`:""}
-      </g>`;
-    }).join("");
-
-    const cx=W/2, cy=H/2, s=zoom;
-    svg.setAttribute("viewBox", `${cx-(W/2)/s} ${cy-(H/2)/s} ${W/s} ${H/s}`);
-    svg.innerHTML = defs + `<g>${linhas}</g><g>${circulos}</g>`;
-  }
+  let grafo=null, carregandoGrafo=null, ligado=false;
+  let corPor="status", focoCom="", paleta="padrao", mostrarRotulos=true;
 
   function legenda(){
     el("legenda").innerHTML = corPor==="com"
-      ? estado.dados.comunidades.map(c=>`<span><i style="background:${corCom(c.id)}"></i>Comunidade ${c.id}</span>`).join("")
-      : `<span><i style="background:var(--blue)"></i>Normal / Revisar</span>
-         <span><i style="background:var(--amber)"></i>Em análise</span>
-         <span><i style="background:var(--red)"></i>Alta relevância estrutural</span>
-         <span><i style="background:var(--green)"></i>Conexão simulada</span>`;
+      ? estado.dados.comunidades.map(c=>'<span><i style="background:'+corCom(c.id)+'"></i>Comunidade '+c.id+'</span>').join("")
+      : '<span><i style="background:var(--blue)"></i>Normal / Revisar</span><span><i style="background:var(--amber)"></i>Em análise</span><span><i style="background:var(--red)"></i>Alta relevância estrutural</span><span><i style="background:var(--green)"></i>Conexão simulada</span>';
   }
 
   function painel(id){
-    const c = estado.porId[id];
-    const envia = estado.dados.transacoes.filter(t=>t.de===id), recebe = estado.dados.transacoes.filter(t=>t.para===id);
-    const unicos = l => [...new Set(l)].join(", ") || "—";
-    ui.drawer(`Conta ${c.id}`, `
-      <div style="margin-bottom:14px">${pill(c.status)} <span style="font-size:12px;color:var(--ink-3)">${esc(c.titular)}</span></div>
+    const c=estado.porId[id];
+    if(!c) return;
+    const envia=estado.dados.transacoes.filter(t=>t.de===id), recebe=estado.dados.transacoes.filter(t=>t.para===id);
+    const unicos=l=>[...new Set(l)].join(", ")||"—";
+    ui.drawer('Conta '+c.id, \`
+      <div style="margin-bottom:14px">\${pill(c.status)} <span style="font-size:12px;color:var(--ink-3)">\${esc(c.titular)}</span></div>
       <div class="grid g2" style="gap:10px">
-        ${[["Score",fmtNum(c.score,1)],["Ranking","#"+c.ranking],["Degree",c.degree],["Comunidade",c.com],["Betweenness",fmtNum(c.betw,3)],["Closeness",fmtNum(c.close,3)]]
-          .map(([k,v])=>`<div class="kpi" style="padding:12px 14px;box-shadow:none"><h4>${k}</h4><div class="val" style="font-size:22px">${v}</div></div>`).join("")}
+        \${[["Score",fmtNum(c.score,1)],["Ranking","#"+c.ranking],["Degree",c.degree],["Comunidade",c.com],["Betweenness",fmtNum(c.betw,3)],["Closeness",fmtNum(c.close,3)]]
+          .map(([k,v])=>\`<div class="kpi" style="padding:12px 14px;box-shadow:none"><h4>\${k}</h4><div class="val" style="font-size:22px">\${v}</div></div>\`).join("")}
       </div>
-      <p style="font-size:12.5px;color:var(--ink-2);margin:16px 0 4px"><strong>${c.inDeg}</strong> contas enviaram valores e <strong>${c.outDeg}</strong> contas receberam valores desta conta.</p>
-      <p style="font-size:12.5px;color:var(--ink-2)">Entrada: <strong>${fmtBRL(c.entrada)}</strong> · Saída: <strong>${fmtBRL(c.saida)}</strong> · Imbalance ${fmtNum(c.imbalance,3)}</p>
-      <p style="font-size:12.5px;color:var(--ink-2)">Recebe de: ${unicos(recebe.map(t=>t.de))}<br>Envia para: ${unicos(envia.map(t=>t.para))}</p>
-      <button class="btn" style="width:100%;margin-top:12px" data-conta="${c.id}">Abrir detalhes da conta</button>
-      <button class="btn ghost" style="width:100%;margin-top:8px" data-simular="${c.id}">Simular transação a partir desta conta</button>`);
+      <p style="font-size:12.5px;color:var(--ink-2);margin:16px 0 4px"><strong>\${c.inDeg}</strong> contas enviaram valores e <strong>\${c.outDeg}</strong> contas receberam valores desta conta.</p>
+      <p style="font-size:12.5px;color:var(--ink-2)">Entrada: <strong>\${fmtBRL(c.entrada)}</strong> · Saída: <strong>\${fmtBRL(c.saida)}</strong> · Imbalance \${fmtNum(c.imbalance,3)}</p>
+      <p style="font-size:12.5px;color:var(--ink-2)">Recebe de: \${unicos(recebe.map(t=>t.de))}<br>Envia para: \${unicos(envia.map(t=>t.para))}</p>
+      <button class="btn" style="width:100%;margin-top:12px" data-conta="\${c.id}">Abrir detalhes da conta</button>
+      <button class="btn ghost" style="width:100%;margin-top:8px" data-simular="\${c.id}">Simular transação a partir desta conta</button>\`);
   }
 
   function estatisticas(){
-    const d = estado.dados, n = d.contas.length, m = d.rede.arestas.length;
-    const top = [...d.contas].sort((a,b)=>b.betw-a.betw)[0];
-    el("netStats").innerHTML = `
+    const d=estado.dados,n=d.contas.length,m=d.rede.arestas.length;
+    const top=[...d.contas].sort((a,b)=>b.betw-a.betw)[0];
+    el("netStats").innerHTML=\`
       <h3 style="margin:0 0 12px;font-size:14.5px">Resumo da rede</h3>
       <dl class="kv" style="grid-template-columns:190px 1fr;font-size:12.5px">
-        <dt>Nós (contas)</dt><dd>${n}</dd>
-        <dt>Conexões dirigidas distintas</dt><dd>${m}</dd>
-        <dt>Transações</dt><dd>${d.transacoes.length}</dd>
-        <dt>Densidade do grafo</dt><dd>${fmtNum(m/(n*(n-1)),3)}</dd>
-        <dt>Maior intermediação</dt><dd><a href="#" data-conta="${top.id}" class="mono-id">${top.id}</a> · betweenness ${fmtNum(top.betw,3)}</dd>
-        <dt>Comunidades (Louvain)</dt><dd>${d.dashboard.total_comunidades} · modularidade ${fmtNum(d.dashboard.modularidade_louvain,3)}</dd>
-        <dt>Componentes conexas</dt><dd>${d.espectral.componentes_conexas}</dd>
-      </dl>`;
+        <dt>Nós (contas)</dt><dd>\${n}</dd><dt>Conexões dirigidas distintas</dt><dd>\${m}</dd>
+        <dt>Transações</dt><dd>\${d.transacoes.length}</dd><dt>Densidade do grafo</dt><dd>\${fmtNum(m/(n*(n-1)),3)}</dd>
+        <dt>Maior intermediação</dt><dd><a href="#" data-conta="\${top.id}" class="mono-id">\${top.id}</a> · betweenness \${fmtNum(top.betw,3)}</dd>
+        <dt>Comunidades (Louvain)</dt><dd>\${d.dashboard.total_comunidades} · modularidade \${fmtNum(d.dashboard.modularidade_louvain,3)}</dd>
+        <dt>Componentes conexas</dt><dd>\${d.espectral.componentes_conexas}</dd>
+      </dl>\`;
+  }
+
+  async function garantirGrafo(){
+    if(grafo) return grafo;
+    if(carregandoGrafo) return carregandoGrafo;
+    carregandoGrafo=(async()=>{
+      const {criarGrafo}=await import("./js/grafo.js");
+      grafo=await criarGrafo(el("graph"),{
+        estado,
+        aoSelecionar:id=>painel(id),
+        aoSobrevoar:(c,event)=>{
+          const tip=el("tip");
+          if(!c||!event){tip.style.opacity=0;return;}
+          tip.innerHTML=\`<b>Conta \${esc(c.conta)}</b>
+            <div>Score<span>\${fmtNum(c.score,1)}</span></div>
+            <div>Degree<span>\${c.grau}</span></div>
+            <div>Betweenness<span>\${fmtNum(c.betw,3)}</span></div>
+            <div>Closeness<span>\${fmtNum(c.close,3)}</span></div>
+            <div>Flow<span>\${fmtBRL(c.flow)}</span></div>
+            <div>Comunidade<span>\${c.com}</span></div>
+            <div>Status<span>\${esc(c.status)}</span></div>\`;
+          tip.style.left=(event.clientX+14)+"px";tip.style.top=(event.clientY+14)+"px";tip.style.opacity=1;
+        }
+      });
+      el("zIn").onclick=()=>grafo.aproximar();
+      el("zOut").onclick=()=>grafo.afastar();
+      el("zReset").onclick=()=>grafo.ajustar();
+      el("corPor").onchange=e=>{corPor=e.target.value;grafo.configurar({corPor});legenda();};
+      el("focoCom").onchange=e=>{focoCom=e.target.value;grafo.configurar({focoCom});};
+      el("paleta").onchange=e=>{paleta=e.target.value;grafo.configurar({paleta});legenda();};
+      el("swLabels")?.addEventListener("click",e=>{mostrarRotulos=e.currentTarget.classList.contains("on");grafo.configurar({rotulos:mostrarRotulos});});
+      el("buscaConta")?.addEventListener("keydown",e=>{
+        if(e.key==="Enter"){const id=e.currentTarget.value.trim();if(estado.porId[id])grafo.focar(id);else ui.toast("Conta não encontrada na rede.",true);}
+      });
+      carregandoGrafo=null;
+      return grafo;
+    })().catch(erro=>{carregandoGrafo=null;ui.toast("Não foi possível carregar o grafo: "+esc(erro.message),true);throw erro;});
+    return carregandoGrafo;
   }
 
   function interacoes(){
-    const svg = el("graph"), tip = el("tip");
-    svg.addEventListener("mousemove", e=>{
-      const g = e.target.closest(".node");
-      if(!g || arrastando){ tip.style.opacity=0; return; }
-      const c = estado.porId[g.dataset.id];
-      tip.innerHTML = `<b>Conta ${c.id}</b>
-        <div>Score<span>${fmtNum(c.score,1)}</span></div>
-        <div>Degree<span>${c.degree} (${c.inDeg} in / ${c.outDeg} out)</span></div>
-        <div>Betweenness<span>${fmtNum(c.betw,3)}</span></div>
-        <div>Closeness<span>${fmtNum(c.close,3)}</span></div>
-        <div>Flow<span>${fmtBRL(c.flow)}</span></div>
-        <div>Comunidade<span>${c.com}</span></div>
-        <div>Status<span>${c.status}</span></div>`;
-      tip.style.left = (e.clientX+14)+"px"; tip.style.top = (e.clientY+14)+"px"; tip.style.opacity=1;
+    if(ligado)return;
+    el("redeTabs").addEventListener("click",async e=>{
+      const b=e.target.closest("button[data-tab]");if(!b)return;
+      [...el("redeTabs").children].forEach(x=>x.classList.toggle("active",x===b));
+      ["grafo","padroes","comunidades","matriz"].forEach(t=>el("tab-"+t).style.display=t===b.dataset.tab?"":"none");
+      if(b.dataset.tab==="matriz")matrizes();
+      if(b.dataset.tab==="grafo"&&grafo){grafo.cy.resize();grafo.ajustar();}
     });
-    svg.addEventListener("mouseleave", ()=> tip.style.opacity=0);
-
-    const pos = e => {
-      const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
-      return {x: vb.x + (e.clientX-r.left)/r.width*vb.width, y: vb.y + (e.clientY-r.top)/r.height*vb.height};
-    };
-    svg.addEventListener("pointerdown", e=>{
-      const g = e.target.closest(".node"); if(!g) return;
-      arrastando = {no: nos.find(n=>n.id===g.dataset.id), movido:false};
-      svg.setPointerCapture(e.pointerId);
-    });
-    svg.addEventListener("pointermove", e=>{
-      if(!arrastando) return;
-      const p = pos(e); arrastando.no.x = p.x; arrastando.no.y = p.y; arrastando.movido = true;
-      posicoes[arrastando.no.id] = {x:p.x, y:p.y};
-      desenhar();
-    });
-    svg.addEventListener("pointerup", ()=>{
-      if(arrastando && !arrastando.movido) painel(arrastando.no.id);
-      arrastando = null;
-    });
-
-    el("zIn").onclick = ()=>{ zoom = Math.min(zoom*1.2, 2.6); desenhar(); };
-    el("zOut").onclick = ()=>{ zoom = Math.max(zoom/1.2, 0.6); desenhar(); };
-    el("zReset").onclick = ()=>{ zoom = 1; preparar(true); animar(); };
-    el("corPor").onchange = e=>{ corPor = e.target.value; legenda(); desenhar(); };
-    el("focoCom").onchange = e=>{ focoCom = e.target.value; desenhar(); };
+    el("matSel").addEventListener("change",matrizes);
+    ligado=true;
   }
 
   /* ---- padrões, comunidades e matrizes ---- */
