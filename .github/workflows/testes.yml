@@ -25,12 +25,12 @@ jobs:
         run: python -m compileall -q main.py nucleo app banco app.py auth.py db.py envio_email.py criar_admin.py testar.py testar_login.py testes
       - name: Verificar JavaScript do frontend
         run: |
-          node --check static/js/core.js
-          node --check static/js/api.js
-          node --check static/js/state.js
-          node --check static/app.js
-          node --check static/extra.js
-          node --check static/login.js
+          node --input-type=module --check < static/js/core.js
+          node --input-type=module --check < static/js/api.js
+          node --input-type=module --check < static/js/state.js
+          node --input-type=module --check < static/app.js
+          node --input-type=module --check < static/extra.js
+          node --input-type=module --check < static/login.js
       - name: Testes unitários dos módulos puros
         run: python -m unittest discover -s testes -v
       - name: Testes de motor e API
