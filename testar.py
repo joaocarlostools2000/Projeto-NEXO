@@ -78,7 +78,14 @@ assert len(risco['contas']) == 40 and 'evidencias' in risco['contas'][0]
 parametros = cliente.get('/api/parametros-risco').get_json()
 assert 'volume_min' in parametros['parametros']
 assert cliente.post('/api/parametros-risco', headers=H, json={'volume_min': 20000}).status_code == 200
+assert cliente.get('/api/parametros-risco').get_json()['parametros']['volume_min'] == 20000
 assert cliente.get('/api/modalidades').status_code == 200
+assert cliente.post('/api/casos/C001', headers=H, json={'situacao': 'em_verificacao', 'comentario': 'Verificar concentração de fluxo.'}).status_code == 201
+assert cliente.get('/api/casos/C001').get_json()['historico'][0]['situacao'] == 'em_verificacao'
+assert len(cliente.get('/api/casos').get_json()['casos']) == 1
+assert cliente.post('/api/casos/C002', headers=H, json={'situacao': 'pendente', 'comentario': 'não'}).status_code == 400
+assert cliente.put('/api/preferencias', headers=H, json={'preferencias': {'tema': 'escuro', 'compacto': True}}).status_code == 200
+assert cliente.get('/api/preferencias').get_json()['preferencias']['tema'] == 'escuro'
 assert cliente.post('/api/modalidades/ted_dia_util', headers=H, json={'acao': 'alertar'}).status_code == 403
 assert cliente.get('/api/resultados?dias=7').get_json()['dashboard']['total_transacoes'] < 160
 r = cliente.post('/api/transacoes', headers=H, json={'de': 'C001', 'para': 'C030', 'valor': '1000',
@@ -101,6 +108,8 @@ outro = simulador.app.test_client()
 assert outro.post('/auth/entrar', headers=H, json={'documento': '11144477735', 'senha': 'Senha123'}).status_code == 200
 assert outro.get('/api/resultados').get_json()['dashboard']['total_transacoes'] == 160
 assert outro.get('/api/cenarios').get_json()['cenarios'] == []
+assert outro.get('/api/preferencias').status_code == 403
+assert outro.get('/api/casos').status_code == 403
 assert cliente.post(f'/api/cenarios/{cenario_id}/restaurar', headers=H).status_code == 200
 assert cliente.get('/api/resultados').get_json()['dashboard']['total_transacoes'] == 161
 assert cliente.delete(f'/api/cenarios/{cenario_id}', headers=H).status_code == 200
