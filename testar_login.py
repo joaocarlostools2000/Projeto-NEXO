@@ -119,6 +119,8 @@ assert matrizes.status_code == 200 and "L_simetrica" in matrizes.get_json()["mat
 contas_api = adm.get("/api/contas?pagina=1&limite=5")
 assert contas_api.status_code == 200 and len(contas_api.get_json()["contas"]) == 5
 assert contas_api.get_json()["paginacao"]["total"] == 40
+detalhe_conta = adm.get("/api/contas/C001")
+assert detalhe_conta.status_code == 200 and detalhe_conta.get_json()["conta"]["id"] == "C001"
 transacoes_api = adm.get("/api/transacoes?pagina=1&limite=10")
 assert transacoes_api.status_code == 200 and len(transacoes_api.get_json()["transacoes"]) == 10
 recorte = adm.get("/api/transacoes?inicio=2026-11-01&fim=2026-11-30&min=0")
