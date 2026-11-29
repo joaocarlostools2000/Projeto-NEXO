@@ -401,6 +401,62 @@ def api_comparar():
                     "cenarios": {"a": cenario_a, "b": cenario_b}})
 
 
+@app.route("/api/cenarios", methods=["GET", "POST"])
+@exige("consultar")
+def api_cenarios():
+    uid = session["uid"]
+    if request.method == "GET":
+        return jsonify({"cenarios": repositorio.listar_cenarios(uid)})
+    if not auth.tem_permissao(usuario_atual(), "simular"):
+        return erro_auth("Seu cargo não pode salvar cenários.", 403)
+    nome = corpo().get("nome", "")
+    with trava:
+        dados = resultados()
+        payload = {"resultado": dados, "simuladas": simuladas_usuario()}
+        try:
+            ident = repositorio.salvar_cenario(uid, nome, payload)
+        except ValueError as erro:
+            return erro_auth(erro)
+    return jsonify({"id": ident, "nome": str(nome).strip()}), 201
+
+
+@app.get("/api/cenarios/<int:cenario_id>")
+@exige("consultar")
+def api_ver_cenario(cenario_id):
+    cenario = repositorio.buscar_cenario(session["uid"], cenario_id)
+    if cenario is None:
+        return erro_auth("Cenário não encontrado.", 404)
+    return jsonify(cenario)
+
+
+@app.post("/api/cenarios/<int:cenario_id>/restaurar")
+@exige("simular")
+def api_restaurar_cenario(cenario_id):
+    cenario = repositorio.buscar_cenario(session["uid"], cenario_id)
+    if cenario is None:
+        return erro_auth("Cenário não encontrado.", 404)
+    simuladas = cenario["payload"].get("simuladas", [])
+    if len(simuladas) > repositorio.LIMITE_SIMULACOES:
+        return erro_auth("O cenário excede o limite de transações simuladas.")
+    try:
+        linhas = [linha_csv(t) for t in BASE_TRANSACOES] + simuladas
+        main.validar_dados(BASE_CONTAS, linhas)
+        with trava:
+            repositorio.substituir_simulacoes(session["uid"], simuladas)
+            resultado = resultados()
+    except ValueError as erro:
+        return erro_auth(erro)
+    return jsonify({"ok": True, "resultado": resultado})
+
+
+@app.delete("/api/cenarios/<int:cenario_id>")
+@exige("simular")
+def api_excluir_cenario(cenario_id):
+    if repositorio.excluir_cenario(session["uid"], cenario_id):
+        return jsonify({"excluido": cenario_id})
+    return erro_auth("Cenário não encontrado.", 404)
+
+
 @app.get("/api/risco")
 @exige("investigar")
 def api_risco():
