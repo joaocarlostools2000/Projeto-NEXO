@@ -308,8 +308,46 @@ def redefinir_senha(token, senha, confirmacao, ip=None):
                   (generate_password_hash(senha), registro["usuario_id"]))
         c.execute("UPDATE tokens_recuperacao SET usado = 1 WHERE id = ?", (registro["id"],))
     usuario = buscar_por_id(registro["usuario_id"])
+    invalidar_sessoes(registro["usuario_id"])
     registrar("senha_redefinida", usuario["documento"], ip=ip)
     return publico(usuario)
+
+
+def versao_sessao(usuario_id):
+    """Versão monotônica usada para invalidar sessões antigas."""
+    with conectar() as c:
+        linha = c.execute("SELECT versao FROM versoes_sessao WHERE usuario_id = ?", (usuario_id,)).fetchone()
+        if linha is None:
+            c.execute("INSERT INTO versoes_sessao (usuario_id, versao) VALUES (?, 0)", (usuario_id,))
+            return 0
+        return int(linha["versao"])
+
+
+def invalidar_sessoes(usuario_id):
+    """Invalida todos os cookies emitidos antes desta alteração."""
+    with conectar() as c:
+        linha = c.execute("SELECT versao FROM versoes_sessao WHERE usuario_id = ?", (usuario_id,)).fetchone()
+        if linha is None:
+            c.execute("INSERT INTO versoes_sessao (usuario_id, versao) VALUES (?, 1)", (usuario_id,))
+            return 1
+        nova = int(linha["versao"]) + 1
+        c.execute("UPDATE versoes_sessao SET versao = ? WHERE usuario_id = ?", (nova, usuario_id))
+        return nova
+
+
+def alterar_senha(usuario_id, senha_atual, nova_senha, confirmacao, ip=None):
+    linha = buscar_por_id(usuario_id)
+    if linha is None or not check_password_hash(linha["senha_hash"], senha_atual or ""):
+        raise ErroAuth("Senha atual inválida.")
+    if nova_senha != confirmacao:
+        raise ErroAuth("A confirmação não confere com a nova senha.")
+    validar_senha(nova_senha)
+    with conectar() as c:
+        c.execute("UPDATE usuarios SET senha_hash = ? WHERE id = ?",
+                  (generate_password_hash(nova_senha), usuario_id))
+    invalidar_sessoes(usuario_id)
+    registrar("senha_alterada", linha["documento"], ip=ip)
+    return publico(buscar_por_id(usuario_id))
 
 
 # ---------------------------------------------------------------- administração
