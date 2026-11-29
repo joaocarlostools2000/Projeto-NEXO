@@ -204,6 +204,7 @@ def prever_importacao(
         "erros_transacoes": erros_tx,
         "previa": transacoes[:LIMITE_PREVIA],
         "mapeamento_sugerido": {"contas": mapa_contas, "transacoes": mapa},
+        "cabecalhos": {"contas": cab_contas, "transacoes": cab_tx},
         "resumo": {"contas": len(contas), "transacoes": len(transacoes),
                    "erros_contas": len(erros_contas), "erros_transacoes": len(erros_tx),
                    "linhas_na_previa": min(len(transacoes), LIMITE_PREVIA)},
