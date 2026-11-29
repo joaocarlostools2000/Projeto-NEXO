@@ -37,13 +37,17 @@ class TestContratoGrafoFrontend(unittest.TestCase):
             self.assertIn(termo, self.grafo)
 
     def test_modulos_extraidos_estao_integrados(self):
-        for modulo in ("relatorios.js", "detalhe-conta.js", "administracao.js", "cenarios.js", "importacao.js", "configuracoes-extra.js", "seguranca-conta.js", "arquitetura.js"):
+        for modulo in ("relatorios.js", "detalhe-conta.js", "administracao.js", "arquitetura.js"):
             self.assertIn(f'./js/{modulo}', self.app)
         self.assertIn('const {usuarios, auditoria} = criarAdministracao', self.app)
         self.assertNotIn('const usuarios = (() => {', self.app)
         extra = (RAIZ / "static" / "extra.js").read_text(encoding="utf-8")
         risco = (RAIZ / "static" / "js" / "risco.js").read_text(encoding="utf-8")
         self.assertIn('import {criarRisco}', extra)
+        self.assertIn('import {criarCenarios}', extra)
+        self.assertIn('import {criarImportacao}', extra)
+        self.assertIn('import {criarConfiguracoesExtra}', extra)
+        self.assertIn('import {criarSegurancaConta}', extra)
         self.assertIn('risco.carregar()', extra)
         self.assertIn('export function criarRisco', risco)
         self.assertIn('if(!pode("investigar"))', risco)
