@@ -70,6 +70,7 @@ assert repositorio.obter_cache("a" * 64)["resultado"] == "ok"
 assert cliente.post('/auth/entrar', headers=H, json={'documento': '52998224725', 'senha': 'Senha123'}).status_code == 200
 base = cliente.get('/api/resultados').get_json()
 assert base['dashboard']['total_transacoes'] == 160
+assert 'matrizes' not in base  # matrizes n×n são carregadas sob demanda
 assert len(base['risco']['contas']) == 40
 assert 'instituicoes' in base['bancario'] and base['base']['contas'] == 40
 assert cliente.get('/api/matrizes').get_json()['matrizes']['L_simetrica']
