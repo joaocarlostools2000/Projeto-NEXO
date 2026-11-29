@@ -139,24 +139,38 @@ O projeto já contém o manifesto `squarecloud.app`:
 
 A aplicação web usa Gunicorn em produção, em vez do servidor de desenvolvimento embutido do Flask. O comando mantém um worker e quatro threads para respeitar o limite de memória inicial; ajuste somente após medir o consumo real.
 
+**Modo recomendado para este protótipo: planilha Excel + SQLite local.** A aplicação carrega automaticamente `dados/NEXO_Base_Transacoes.xlsx` como fonte principal de contas e transações. Se o arquivo não existir, usa os CSVs como fallback. A tela **Importação** permite enviar outro XLSX/CSV, revisar a prévia e confirmar a substituição; a base importada fica persistida no SQLite da aplicação. O botão **Restaurar planilha padrão** descarta a base importada e relê o XLSX que acompanha o projeto.
+
+Para usar esse modo na Square Cloud, configure `NEXO_BANCO=local`. Não configure `DB_HOST` nem outras variáveis `DB_*`; se elas já existirem no painel, mantenha `NEXO_BANCO=local` para forçar SQLite. O SQLite guarda usuários, configurações, histórico e a base importada; a planilha continua sendo a fonte original distribuída com o código.
+
 Antes de publicar, configure no painel da hospedagem as variáveis abaixo (não coloque credenciais no GitHub):
 
 | Variável | Valor / finalidade |
 |---|---|
-| `NEXO_BANCO` | `mysql` para banco externo persistente |
-| `DB_HOST`, `DB_PORT` | Host e porta do MySQL |
-| `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Credenciais e nome do banco |
-| `DB_SSL_CA` | Caminho do certificado CA disponível no ambiente, por exemplo `dados/ca.pem` |
+| `NEXO_BANCO` | `local` para planilha Excel + SQLite (recomendado); `mysql` somente se optar por banco externo |
+| `DB_HOST`, `DB_PORT` | Opcionais; não são necessários no modo local |
+| `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Opcionais; não são necessários no modo local |
+| `DB_SSL_CA` | Opcional; não é necessário no modo local |
 | `NEXO_SECRET_KEY` | Segredo aleatório estável com pelo menos 32 caracteres |
 | `NEXO_URL_BASE` | URL pública HTTPS do NEXO, sem barra no final |
 | `NEXO_COOKIE_SECURE` | `true` quando o domínio estiver servindo por HTTPS |
 | `PORT` | Porta fornecida pela Square Cloud |
 
-**Persistência:** a documentação atual da Square Cloud informa que o disco da aplicação persiste entre reinicializações e deploys. Mesmo assim, para o NEXO em uso compartilhado, prefira MySQL gerenciado: ele separa os dados do ciclo de vida da aplicação e facilita operação e manutenção. Se optar por SQLite para uma demonstração individual, confirme a persistência do diretório `dados/` e mantenha backups externos. Confirme também que o certificado CA do MySQL está disponível no caminho configurado. A inicialização executa as migrações do esquema; o banco MySQL precisa existir e o usuário precisa ter permissões para criar/alterar tabelas.
+**Persistência:** a documentação atual da Square Cloud informa que o disco da aplicação persiste entre reinicializações e deploys. Mesmo com disco persistente, mantenha backups externos do SQLite (`dados/nexo.db`), pois ele guarda usuários, configurações e bases importadas. Para esta implantação, o Aiven não é necessário. Confirme também que o certificado CA do MySQL está disponível no caminho configurado. A inicialização executa as migrações do esquema; o banco MySQL precisa existir e o usuário precisa ter permissões para criar/alterar tabelas.
 
 Configure também SMTP se for usar confirmação de e-mail, recuperação de senha ou convites. Google OAuth é opcional e exige cadastrar a URL pública de retorno `/auth/google/retorno`.
 
 **Não publique** `.env`, `config.ini`, `ca.pem`, `dados/.chave_secreta` ou qualquer backup. Gere o segredo de sessão fora do repositório e mantenha o mesmo valor entre reinicializações e novas versões. Após o deploy, abra `https://SEU-DOMINIO/health`; a resposta esperada é `{"status":"ok","servico":"nexo"}`. Esse endpoint confirma que o processo web está ativo, mas não substitui a verificação da conexão com o banco. O deploy só deve ser feito depois de os testes do GitHub Actions passarem e de validar a conexão com o banco de produção.
+
+## Fonte de dados por planilha Excel
+
+- **Padrão:** `dados/NEXO_Base_Transacoes.xlsx`, com as abas `Contas` e `Transacoes`. O NEXO lê e valida a planilha ao iniciar; não altera o arquivo original.
+- **Atualização pelo site:** em **Importação**, envie um XLSX ou CSV, confira os erros e a prévia e confirme a substituição. A base importada é guardada no SQLite local para continuar disponível após reiniciar a aplicação.
+- **Restauração:** o botão **Restaurar planilha padrão** remove a base importada persistida e recarrega o XLSX distribuído com o projeto.
+- **Fallback:** se o XLSX padrão não estiver presente, o backend usa `dados/contas.csv` e `dados/transacoes.csv`.
+- **Hospedagem:** use `NEXO_BANCO=local` na Square Cloud. O diretório `dados/` precisa permanecer persistente; mantenha backups de `dados/nexo.db` e da planilha original.
+
+O MySQL/Aiven continua disponível como opção avançada, mas não é necessário para o modo acima.
 
 ## Banco de dados MySQL no Aiven
 
