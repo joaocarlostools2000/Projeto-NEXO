@@ -264,3 +264,24 @@ Rode primeiro: **`python diagnostico.py`**. Ele aponta o problema e a correção
 
 **O que cada pessoa do grupo tem localmente (não vai no GitHub/zip):** `.venv/`, `config.ini`,
 `dados/ca.pem`, `dados/nexo.db` e `dados/.chave_secreta`. Todo o resto é compartilhado.
+
+## Acesso público, área autenticada e convites
+
+- A página pública de apresentação fica em `/`.
+- A área de análise fica em `/app` e exige sessão autenticada.
+- O acesso administrativo permite criar, listar e revogar convites em `/api/convites`.
+- Convites são enviados pelo SMTP configurado, expiram em 7 dias e armazenam somente o hash do token.
+- O destinatário conclui o cadastro em `/convite?token=...`; o cargo é atribuído pelo convite, não por um campo livre do formulário.
+- O convite é de uso único. A administração e a aceitação são registradas na trilha de auditoria.
+
+## Endpoints de convite
+
+| Método | Rota | Permissão |
+|---|---|---|
+| GET | `/api/convites` | Administrador |
+| POST | `/api/convites` | Administrador |
+| DELETE | `/api/convites/<id>` | Administrador |
+| GET | `/auth/convite?token=...` | Público, token obrigatório |
+| POST | `/auth/convite/aceitar` | Público, token obrigatório |
+
+Para o envio, configure SMTP em `.env` ou na seção `[smtp]` de `config.ini`. Se o SMTP não estiver configurado ou falhar, o convite não fica ativo no banco.
