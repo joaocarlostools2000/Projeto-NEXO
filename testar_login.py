@@ -161,4 +161,19 @@ assert {"login", "login_falhou", "cadastro", "recuperacao_solicitada", "senha_re
 with auth.conectar() as con:
     assert all(not l["senha_hash"].startswith("Senha") for l in con.execute("SELECT senha_hash FROM usuarios").fetchall())
 
-print("TESTES OK: login CPF/CNPJ, cadastro, bloqueio, recuperação por e-mail, 4 cargos e auditoria.")
+# ---- 7. versão de sessão: encerrar sessões antigas e trocar senha com segurança
+adm2 = cliente()
+assert adm2.post("/auth/entrar", headers=H, json={"documento": CPF_ADMIN, "senha": "Senha123"}).status_code == 200
+assert adm.post("/auth/encerrar-sessoes", headers=H).status_code == 200
+assert adm.get("/api/resultados").status_code == 200  # sessão atual permanece válida
+assert adm2.get("/api/resultados").status_code == 401  # sessão paralela foi invalidada
+assert adm2.post("/auth/entrar", headers=H, json={"documento": CPF_ADMIN, "senha": "Senha123"}).status_code == 200
+troca = adm.post("/auth/alterar-senha", headers=H, json={
+    "senha_atual": "Senha123", "nova_senha": "NovaSenha10", "confirmacao": "NovaSenha10"
+})
+assert troca.status_code == 200
+assert adm.get("/api/resultados").status_code == 200
+assert adm2.get("/api/resultados").status_code == 401
+assert adm2.post("/auth/entrar", headers=H, json={"documento": CPF_ADMIN, "senha": "Senha123"}).status_code == 401
+
+print("TESTES OK: login, recuperação, permissões, auditoria e invalidação de sessões.")
