@@ -545,6 +545,7 @@ def auth_google_concluir():
         with db.conectar() as c:
             vinculada = c.execute("SELECT usuario_id FROM identidades_google WHERE sub = ?",
                                   (identidade["sub"],)).fetchone()
+            existente = None
             if vinculada:
                 linha = c.execute("SELECT * FROM usuarios WHERE id = ?",
                                   (vinculada["usuario_id"],)).fetchone()
@@ -552,18 +553,20 @@ def auth_google_concluir():
                     raise ValueError("A conta vinculada está desativada.")
                 usuario = auth.publico(linha)
             else:
-                linha = c.execute("SELECT * FROM usuarios WHERE email = ?",
-                                  (identidade["email"],)).fetchone()
-                if linha:
-                    if not linha["ativo"]:
-                        raise ValueError("Já existe uma conta desativada com este e-mail.")
-                    usuario = auth.publico(linha)
-                else:
-                    senha_aleatoria = secrets.token_urlsafe(40)
-                    usuario = auth.cadastrar(
-                        d.get("documento"), d.get("nome") or identidade["nome"],
-                        identidade["email"], senha_aleatoria, senha_aleatoria
-                    )
+                existente = c.execute("SELECT * FROM usuarios WHERE email = ?",
+                                      (identidade["email"],)).fetchone()
+                if existente and not existente["ativo"]:
+                    raise ValueError("Já existe uma conta desativada com este e-mail.")
+                usuario = auth.publico(existente) if existente else None
+
+        if not vinculada:
+            if usuario is None:
+                senha_aleatoria = secrets.token_urlsafe(40)
+                usuario = auth.cadastrar(
+                    d.get("documento"), d.get("nome") or identidade["nome"],
+                    identidade["email"], senha_aleatoria, senha_aleatoria
+                )
+            with db.conectar() as c:
                 c.execute(
                     "INSERT INTO identidades_google (usuario_id, sub, email, criado_em) VALUES (?, ?, ?, ?)",
                     (usuario["id"], identidade["sub"], identidade["email"],
