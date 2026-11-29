@@ -2,9 +2,9 @@
 export function criarSegurancaConta({el, api, esc, ui, irPara}) {
   const $ = el;
   function init(){
-  $("btnPrefs").addEventListener("click",()=>N.irPara("config"));
+  $("btnPrefs").addEventListener("click",()=>irPara("config"));
   $("btnSenha").addEventListener("click",()=>{
-    N.ui.modal("Alterar senha",
+    ui.modal("Alterar senha",
       '<form id="formSenha" class="form-grid" autocomplete="off">' +
       '<div class="field"><label for="msAtual">Senha atual</label><input id="msAtual" type="password" required autocomplete="current-password"></div>' +
       '<div class="field"><label for="msNova">Nova senha</label><input id="msNova" type="password" required minlength="8" autocomplete="new-password"></div>' +
@@ -18,8 +18,8 @@ export function criarSegurancaConta({el, api, esc, ui, irPara}) {
         await api("/auth/alterar-senha",{method:"POST",body:JSON.stringify({
           senha_atual:$("msAtual").value,nova_senha:$("msNova").value,confirmacao:$("msConf").value
         })});
-        N.ui.closeModal();
-        N.ui.toast("Senha alterada. As outras sessões foram encerradas.");
+        ui.closeModal();
+        ui.toast("Senha alterada. As outras sessões foram encerradas.");
       }catch(error){
         $("msErro").textContent=error.message;
         $("msErro").hidden=false;
@@ -30,8 +30,8 @@ export function criarSegurancaConta({el, api, esc, ui, irPara}) {
     if(!confirm("Encerrar todas as outras sessões deste usuário?"))return;
     try{
       await api("/auth/encerrar-sessoes",{method:"POST",body:"{}"});
-      N.ui.toast("As outras sessões foram encerradas.");
-    }catch(error){N.ui.toast(esc(error.message),true);}
+      ui.toast("As outras sessões foram encerradas.");
+    }catch(error){ui.toast(esc(error.message),true);}
   });
   }
   return {init};
