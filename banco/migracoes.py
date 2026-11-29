@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 import db
 
-VERSAO_ESQUEMA = 8
+VERSAO_ESQUEMA = 9
 
 def _criar_tabelas(c, mysql: bool):
     pk = "BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY" if mysql else "INTEGER PRIMARY KEY AUTOINCREMENT"
@@ -99,6 +99,24 @@ def _criar_tabelas(c, mysql: bool):
         payload_json {texto_longo} NOT NULL, PRIMARY KEY (usuario_id, nome)
     )""")
 
+def _migrar_email_confirmacao(c, mysql: bool):
+    """M9 — confirmação de e-mail para novos cadastros."""
+    if mysql:
+        coluna = c.execute("SHOW COLUMNS FROM usuarios LIKE 'email_confirmado'").fetchone()
+        if coluna is None:
+            c.execute("ALTER TABLE usuarios ADD COLUMN email_confirmado TINYINT NOT NULL DEFAULT 1")
+    else:
+        colunas = c.execute("PRAGMA table_info(usuarios)").fetchall()
+        if not any(x["name"] == "email_confirmado" for x in colunas):
+            c.execute("ALTER TABLE usuarios ADD COLUMN email_confirmado INTEGER NOT NULL DEFAULT 1")
+    pk = "BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY" if mysql else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    c.execute(f"""CREATE TABLE IF NOT EXISTS tokens_confirmacao (
+        id {pk}, usuario_id BIGINT NOT NULL, token_hash VARCHAR(128) NOT NULL UNIQUE,
+        expira_em VARCHAR(40) NOT NULL, usado INTEGER NOT NULL DEFAULT 0,
+        criado_em VARCHAR(40) NOT NULL
+    )""")
+
+
 def migrar() -> int:
     """Cria/atualiza o esquema até a versão suportada; não apaga dados."""
     mysql = db.usando_mysql()
@@ -119,6 +137,8 @@ def migrar() -> int:
             c.execute("INSERT INTO versao_esquema (id, versao, aplicado_em) VALUES (1, 0, ?)", (agora,))
         if versao < VERSAO_ESQUEMA:
             _criar_tabelas(c, mysql)
+            if versao < 9:
+                _migrar_email_confirmacao(c, mysql)
             agora = datetime.utcnow().isoformat(timespec="seconds")
             c.execute("UPDATE versao_esquema SET versao = ?, aplicado_em = ? WHERE id = 1",
                       (VERSAO_ESQUEMA, agora))
