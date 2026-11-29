@@ -85,6 +85,7 @@ assert c.get("/api/exportar").status_code == 403
 assert c.post("/api/transacoes", headers=H, json={}).status_code == 403
 assert c.get("/api/usuarios").status_code == 403
 assert c.get("/api/convites").status_code == 403
+assert c.get("/api/backups").status_code == 403
 assert c.post("/auth/sair", headers=H).status_code == 200
 assert c.get("/api/resultados").status_code == 401
 
@@ -175,7 +176,7 @@ assert adm.get("/api/usuarios").status_code == 200
 # ---- backup local protegido por permissão administrativa
 pasta_backup_teste = Path(tempfile.mkdtemp()) / "backups"
 modulo_backup.PASTA_BACKUPS = pasta_backup_teste
-assert c.get("/api/backups").status_code == 403
+assert c.get("/api/backups").status_code == 401
 criado_backup = adm.post("/api/backups", headers=H, json={})
 assert criado_backup.status_code == 201
 nome_backup = criado_backup.get_json()["nome"]
