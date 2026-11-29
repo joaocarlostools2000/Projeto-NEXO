@@ -53,14 +53,19 @@ app.config.update(MAX_CONTENT_LENGTH=LIMITE_BYTES + 65536, SECRET_KEY=chave_secr
                   SESSION_COOKIE_SAMESITE="Lax", PERMANENT_SESSION_LIFETIME=timedelta(hours=8))
 trava = threading.Lock()
 
+BASE_IMPORTADA = False
 try:
     auth.iniciar_banco()
     migrar()
     BASE_CONTAS, BASE_TRANSACOES = main.carregar_dados()
+    base_importada = repositorio.carregar_base_importada()
+    if base_importada:
+        BASE_CONTAS, BASE_TRANSACOES = main.validar_dados(*base_importada)
+        BASE_IMPORTADA = True
 except (db.ErroBanco, ValueError, RuntimeError) as erro_inicial:
     raise SystemExit(f"\n[ERRO] Não foi possível carregar a base ({db.descricao()}): {erro_inicial}\n"
                      "Rode: python diagnostico.py") from erro_inicial
-FONTE_DADOS = db.descricao()
+FONTE_DADOS = "Base importada · " + db.descricao() if BASE_IMPORTADA else db.descricao()
 parametros_risco = validar_parametros(repositorio.carregar_parametros_risco())
 regras_bancarias = validar_regras(repositorio.carregar_regras_modalidade())
 
@@ -559,6 +564,67 @@ def api_preferencias():
         return erro_auth("Nome de preferência inválido.")
     repositorio.salvar_preferencias(uid, valores)
     return jsonify({"preferencias": repositorio.carregar_preferencias(uid)})
+
+
+@app.get("/api/base")
+@exige("consultar")
+def api_base():
+    return jsonify({"contas": len(BASE_CONTAS), "transacoes": len(BASE_TRANSACOES),
+                    "fonte": FONTE_DADOS, "importada": BASE_IMPORTADA})
+
+
+@app.get("/api/importacao/historico")
+@exige("importar_base")
+def api_importacao_historico():
+    return jsonify({"historico": repositorio.historico_importacoes()})
+
+
+@app.post("/api/importacao/confirmar")
+@exige("importar_base")
+def api_importacao_confirmar():
+    global BASE_CONTAS, BASE_TRANSACOES, BASE_IMPORTADA, FONTE_DADOS
+    d = corpo()
+    if d.get("aceite") is not True:
+        return erro_auth("Confirme explicitamente a substituição da base.")
+    contas_raw, transacoes_raw = d.get("contas"), d.get("transacoes")
+    if not isinstance(contas_raw, list) or not isinstance(transacoes_raw, list):
+        return erro_auth("Contas e transações precisam ser listas.")
+    if len(contas_raw) > 300 or len(transacoes_raw) > 300:
+        return erro_auth("A importação permite até 300 contas e 300 transações.")
+    try:
+        contas, transacoes = main.validar_dados(contas_raw, transacoes_raw)
+    except (ValueError, KeyError) as erro:
+        return erro_auth(erro)
+    if not transacoes:
+        return erro_auth("A base precisa conter ao menos uma transação.")
+    nome = str(d.get("nome_arquivo", "importacao")).strip()[:255]
+    uid = session["uid"]
+    try:
+        with trava:
+            repositorio.substituir_base(contas, transacoes, uid, nome)
+            BASE_CONTAS, BASE_TRANSACOES = contas, transacoes
+            BASE_IMPORTADA = True
+            FONTE_DADOS = f"Base importada ({nome}) · {db.descricao()}"
+    except Exception as erro:
+        return erro_auth(f"Não foi possível substituir a base: {erro}", 500)
+    return jsonify({"ok": True, "contas": len(contas), "transacoes": len(transacoes),
+                    "fonte": FONTE_DADOS})
+
+
+@app.post("/api/base/demonstracao")
+@exige("importar_base")
+def api_base_demonstracao():
+    global BASE_CONTAS, BASE_TRANSACOES, BASE_IMPORTADA, FONTE_DADOS
+    try:
+        with trava:
+            repositorio.limpar_base_importada()
+            BASE_CONTAS, BASE_TRANSACOES = main.carregar_dados()
+            BASE_IMPORTADA = False
+            FONTE_DADOS = db.descricao()
+    except Exception as erro:
+        return erro_auth(f"Não foi possível restaurar a base demonstrativa: {erro}", 500)
+    return jsonify({"ok": True, "contas": len(BASE_CONTAS),
+                    "transacoes": len(BASE_TRANSACOES), "fonte": FONTE_DADOS})
 
 
 @app.get("/api/importacao/modelo")
