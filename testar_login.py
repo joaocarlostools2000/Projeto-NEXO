@@ -172,7 +172,7 @@ convite = adm.post("/api/convites", headers=H, json={
 })
 assert convite.status_code == 201
 texto_convite = enviados[-1][1]
-token_convite = re.search(r"token=([\\w-]+)", texto_convite).group(1)
+token_convite = re.search(r"token=([\w-]+)", texto_convite).group(1)
 consulta_convite = adm.get(f"/auth/convite?token={token_convite}")
 assert consulta_convite.status_code == 200 and consulta_convite.get_json()["cargo"] == "auditor"
 aceite = adm.post("/auth/convite/aceitar", headers=H, json={
