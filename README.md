@@ -297,3 +297,12 @@ Para habilitar:
 4. Reinicie a aplicação. Sem essas credenciais, o botão de login Google não aparece.
 
 Na primeira autenticação, se o e-mail verificado ainda não estiver cadastrado, o usuário conclui o cadastro informando CPF/CNPJ e recebe o perfil Visualizador. Identidades Google são vinculadas pelo identificador imutável `sub`, não apenas pelo nome exibido.
+
+## Backups
+
+Administradores podem criar e baixar backups pela tela **Configurações** ou pela API:
+- `GET /api/backups`: lista backups disponíveis.
+- `POST /api/backups`: cria um backup consistente.
+- `GET /api/backups/<nome>`: baixa um arquivo previamente criado.
+
+No modo SQLite, o backup utiliza a API de cópia do próprio SQLite. No modo MySQL, gera um dump SQL com estrutura e registros, usando uma transação consistente. Os arquivos ficam em `dados/backups/`, não são enviados ao Git e exigem permissão administrativa para download.
