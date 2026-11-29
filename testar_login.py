@@ -18,6 +18,7 @@ db.SQLITE = Path(tempfile.mkdtemp()) / "teste.db"
 import auth
 import app as servidor  # noqa: E402  (importa depois de trocar o banco)
 from app.server import BASE_CONTAS, google_oidc  # noqa: E402
+import app.server as server_mod  # noqa: E402
 import envio_email      # noqa: E402
 from banco import backup as modulo_backup  # noqa: E402
 
@@ -50,11 +51,11 @@ def cliente():
     return servidor.app.test_client()
 
 # ---- configuração de produção: segredo estável e URL pública dos e-mails
-with patch.object(servidor, "carregar_configuracao", return_value={"NEXO_SECRET_KEY": "s" * 48}):
-    assert servidor.chave_secreta() == "s" * 48
+with patch.object(server_mod, "carregar_configuracao", return_value={"NEXO_SECRET_KEY": "s" * 48}):
+    assert server_mod.chave_secreta() == "s" * 48
 with patch.object(servidor, "carregar_configuracao", return_value={"NEXO_URL_BASE": "https://nexo.example/"}):
-    with servidor.app.test_request_context("/", base_url="http://interno.local"):
-        assert servidor.url_base() == "https://nexo.example"
+    with server_mod.app.test_request_context("/", base_url="http://interno.local"):
+        assert server_mod.url_base() == "https://nexo.example"
 
 
 # ---- página protegida sem login → redireciona para /login
