@@ -89,7 +89,7 @@ NEXO/
 
 Se a planilha mudar: `python exportar_excel.py` regenera os CSVs.
 
-O frontend usa ES Modules nativos sem npm/bundler. Os módulos em `static/js/` separam utilitários (`core.js`), cliente HTTP (`api.js`), estado (`state.js`), sessão/permissões (`session.js`), classificação (`filtros.js`), gráficos (`charts.js`), dashboard (`dashboard.js`), tabelas de transações (`transacoes.js`), contas (`contas.js`) e simulador (`simulador.js`), além do renderizador de rede (`grafo.js`). A interface principal ainda contém telas legadas que continuam em processo de separação.
+O frontend usa ES Modules nativos sem npm/bundler. Os módulos em `static/js/` separam utilitários (`core.js`), cliente HTTP (`api.js`), estado (`state.js`), sessão/permissões (`session.js`), classificação (`filtros.js`), gráficos (`charts.js`), dashboard (`dashboard.js`), tabelas de transações (`transacoes.js`), contas (`contas.js`) simulador (`simulador.js`) e configurações (`config.js`), além do renderizador de rede (`grafo.js`). A interface principal ainda contém telas legadas que continuam em processo de separação.
 
 ## Navegação
 
