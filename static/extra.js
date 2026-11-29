@@ -142,9 +142,60 @@ $("formDemo").addEventListener("submit",async e=>{
     N.ui.toast("Base demonstrativa restaurada.");
   }catch(err){N.ui.toast(esc(err.message),true);}
 });
+let configuracaoRisco=null;
+async function carregarConfiguracoes(){
+  if(!N.pode("configurar"))return;
+  try{
+    configuracaoRisco=await api("/api/parametros-risco");
+    const atual=configuracaoRisco.parametros,info=configuracaoRisco.info;
+    $("cfgRisco").innerHTML=Object.entries(info).map(([k,v])=>{
+      const step=Number.isInteger(v.min)&&Number.isInteger(v.max)?"1":"0.01";
+      return '<div class="field"><label for="param_'+k+'">'+esc(v.rotulo)+'</label><input type="number" id="param_'+k+'" data-param="'+k+'" min="'+v.min+'" max="'+v.max+'" step="'+step+'" value="'+atual[k]+'"></div>';
+    }).join("");
+    const p=(await api("/api/preferencias")).preferencias;
+    document.querySelectorAll("#cfgPreferencias [data-pref]").forEach(x=>{if(p[x.dataset.pref]!==undefined)x.value=String(p[x.dataset.pref]);});
+    document.querySelectorAll("#cfgPreferencias [data-pref-bool]").forEach(x=>{if(p[x.dataset.prefBool]!==undefined)x.checked=!!p[x.dataset.prefBool];});
+  }catch(e){$("cfgRiscoErro").textContent=e.message;}
+}
+async function salvarConfiguracoesRisco(){
+  try{
+    const valores={};
+    document.querySelectorAll("#cfgRisco input[data-param]").forEach(x=>valores[x.dataset.param]=Number(x.value));
+    configuracaoRisco=await api("/api/parametros-risco",{method:"POST",body:JSON.stringify(valores)});
+    $("cfgRiscoErro").textContent="Parâmetros salvos.";
+    N.ui.toast("Parâmetros de priorização salvos.");
+  }catch(e){$("cfgRiscoErro").textContent=e.message;N.ui.toast(esc(e.message),true);}
+}
+$("cfgRiscoSalvar").addEventListener("click",salvarConfiguracoesRisco);
+$("cfgRiscoPadrao").addEventListener("click",()=>{
+  if(!configuracaoRisco)return;
+  document.querySelectorAll("#cfgRisco input[data-param]").forEach(x=>x.value=configuracaoRisco.padrao[x.dataset.param]);
+  $("cfgRiscoErro").textContent="Padrões carregados. Clique em Salvar parâmetros para aplicar.";
+});
+async function salvarPreferencias(){
+  try{
+    const preferencias={};
+    document.querySelectorAll("#cfgPreferencias [data-pref]").forEach(x=>preferencias[x.dataset.pref]=x.value);
+    document.querySelectorAll("#cfgPreferencias [data-pref-bool]").forEach(x=>preferencias[x.dataset.prefBool]=x.checked);
+    await api("/api/preferencias",{method:"PUT",body:JSON.stringify({preferencias:preferencias})});
+    N.ui.toast("Preferências salvas.");
+  }catch(e){N.ui.toast(esc(e.message),true);}
+}
+$("cfgPreferenciasSalvar").addEventListener("click",salvarPreferencias);
+document.querySelector("#prefModal [data-pref-padrao]").addEventListener("click",async()=>{
+  $("prefPeriodo").value="0";$("prefPaleta").value="padrao";
+  document.querySelector('[data-pref-bool="rotulos_grafo"]').checked=true;
+  await salvarPreferencias();
+});
+["swTheme","swLabels","swAlerts"].forEach(id=>$(id).addEventListener("click",()=>{
+  const key={swTheme:"tema_escuro",swLabels:"rotulos_grafo",swAlerts:"alertas"}[id];
+  const value=$(id).classList.contains("on");
+  api("/api/preferencias",{method:"PUT",body:JSON.stringify({preferencias:{[key]:value}})}).catch(()=>{});
+}));
 window.addEventListener("nexo:page",e=>{
   if(e.detail==="risco")carregarRisco();
   if(e.detail==="historico")carregarCenarios();
   if(e.detail==="importacao"){carregarBase();carregarHistoricoImportacoes();}
+  if(e.detail==="config")carregarConfiguracoes();
 });
 })();
