@@ -156,7 +156,7 @@ Antes de publicar, configure no painel da hospedagem as variáveis abaixo (não 
 
 Configure também SMTP se for usar confirmação de e-mail, recuperação de senha ou convites. Google OAuth é opcional e exige cadastrar a URL pública de retorno `/auth/google/retorno`.
 
-**Não publique** `.env`, `config.ini`, `ca.pem`, `dados/.chave_secreta` ou qualquer backup. Gere o segredo de sessão fora do repositório e mantenha o mesmo valor entre reinicializações e novas versões. O deploy só deve ser feito depois de os testes do GitHub Actions passarem e de validar a conexão com o banco de produção.
+**Não publique** `.env`, `config.ini`, `ca.pem`, `dados/.chave_secreta` ou qualquer backup. Gere o segredo de sessão fora do repositório e mantenha o mesmo valor entre reinicializações e novas versões. Após o deploy, abra `https://SEU-DOMINIO/health`; a resposta esperada é `{"status":"ok","servico":"nexo"}`. Esse endpoint confirma que o processo web está ativo, mas não substitui a verificação da conexão com o banco. O deploy só deve ser feito depois de os testes do GitHub Actions passarem e de validar a conexão com o banco de produção.
 
 ## Banco de dados MySQL no Aiven
 
@@ -245,6 +245,7 @@ juntos e responder sempre "usuário ou senha inválidos". Também é necessário
 
 | Método | Rota | Uso |
 |---|---|---|
+| GET | `/health` | Verificação pública de disponibilidade do processo web |
 | POST | `/auth/verificar`, `/auth/entrar`, `/auth/cadastrar`, `/auth/sair` | Login e cadastro |
 | POST | `/auth/esqueci`, `/auth/redefinir` | Recuperação de senha por e-mail |
 | GET/PATCH | `/api/usuarios`, `/api/usuarios/<id>` | Gestão de cargos (Administrador) |
