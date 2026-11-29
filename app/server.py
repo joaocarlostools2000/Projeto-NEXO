@@ -147,6 +147,7 @@ def filtros_transacoes(linhas, args):
     try:
         inicio = date.fromisoformat(inicio_txt) if inicio_txt else None
         fim = date.fromisoformat(fim_txt) if fim_txt else None
+        dias = max(0, int(args.get("dias", 0) or 0))
         minimo = float(str(valor_min_txt).replace(",", ".")) if valor_min_txt not in (None, "") else None
         maximo = float(str(valor_max_txt).replace(",", ".")) if valor_max_txt not in (None, "") else None
     except (TypeError, ValueError):
@@ -158,6 +159,10 @@ def filtros_transacoes(linhas, args):
     if minimo is not None and maximo is not None and minimo > maximo:
         raise ValueError("O valor mínimo não pode ser maior que o máximo.")
     tipos = {x.strip().casefold() for x in tipo_txt.split(",") if x.strip()} if tipo_txt else set()
+    referencia = max((date.fromisoformat(t["data"]) for t in linhas), default=None)
+    if dias and referencia:
+        limite_dias = referencia - timedelta(days=dias - 1)
+        inicio = max(inicio, limite_dias) if inicio else limite_dias
     resultado = []
     for t in linhas:
         data_tx = date.fromisoformat(t["data"])
@@ -183,6 +188,7 @@ def resultados_com_filtros(args):
     for t in dados["transacoes"]:
         t["simulada"] = t["id"] in ids_simulados
     dados["filtros"] = {
+        "dias": max(0, int(args.get("dias", 0) or 0)),
         "inicio": args.get("inicio") or args.get("start"),
         "fim": args.get("fim") or args.get("end"),
         "tipos": args.get("tipos") or args.get("types"),
