@@ -88,6 +88,14 @@ class TesteNucleo(unittest.TestCase):
         self.assertEqual(previa["resumo"]["contas"], 2)
         self.assertEqual(previa["transacoes"][0]["id_transacao"], "T0001")
         self.assertEqual(previa["transacoes"][0]["conta_origem"], "C001")
+        self.assertEqual(previa["cabecalhos"]["transacoes"][0], "id_transacao")
+        csv_custom = ("ref,origem,destino,montante,dia,horario,modalidade\\n"
+                      "X2,conta-C,conta-D,75.00,2026-11-02,11:00,PIX\\n").encode()
+        mapa = {"id_transacao":"ref", "conta_origem":"origem", "conta_destino":"destino",
+                "valor":"montante", "data":"dia", "hora":"horario", "tipo_transacao":"modalidade"}
+        previa_custom = prever_importacao("custom.csv", csv_custom, mapeamento=mapa)
+        self.assertTrue(previa_custom["valido"])
+        self.assertEqual(previa_custom["transacoes"][0]["id_transacao"], "X2")
         with self.assertRaises(ValueError):
             prever_importacao("transacoes.csv", b"x" * (LIMITE_BYTES + 1))
 
