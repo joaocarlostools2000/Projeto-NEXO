@@ -1043,7 +1043,7 @@ const usuarios = (() => {
       const eu = u.id === estado.usuario.id;
       return `<tr>
         <td><strong>${esc(u.nome)}</strong>${eu?' <span class="chip">você</span>':""}</td>
-        <td>${u.tipo_documento} ${u.documento}</td><td>${esc(u.email)}</td>
+        <td>${u.tipo_documento} ${u.documento}</td><td>${esc(u.email)}<div class="note">${u.email_confirmado?"E-mail confirmado":"Aguardando confirmação"}</div></td>
         <td><select class="cargo-select" data-cargo="${u.id}" ${eu?"disabled":""}>
           ${Object.entries(estado.cargos).map(([k,v])=>`<option value="${k}" ${k===u.cargo?"selected":""}>${v}</option>`).join("")}</select></td>
         <td>${u.ativo ? '<span class="pill normal">Ativo</span>' : '<span class="pill alta">Desativado</span>'}</td>
