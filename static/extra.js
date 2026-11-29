@@ -61,7 +61,7 @@ async function compararCenarios(){
     const r=await api("/api/comparar?a="+encodeURIComponent(a)+"&b="+encodeURIComponent(b));
     const x=r.comparacao,s=r.resumo;
     $("cmpResultado").innerHTML='<div class="grid g4"><div class="kpi"><h4>Contas comparadas</h4><div class="val">'+x.contas_comparadas+'</div></div><div class="kpi"><h4>Variação de transações</h4><div class="val">'+x.delta_transacoes+'</div></div><div class="kpi"><h4>Variação de volume</h4><div class="val">'+N.fmtBRL(x.delta_volume)+'</div></div><div class="kpi"><h4>Scores alterados</h4><div class="val">'+s.contas_com_score_alterado+'</div></div></div><p class="note mt">Comunidades correspondidas pela sobreposição de membros. Os números do Louvain não são identidades permanentes.</p>';
-    $("cmpTabela").innerHTML=x.mudancas_contas.map(c=>'<tr><td class="mono-id">'+esc(c.conta)+'</td><td>'+(c.score_a??"—")+'</td><td>'+(c.score_b??"—")+'</td><td>'+(c.delta_score??"—")+'</td><td>'+(c.ranking_a??"—")+'</td><td>'+(c.ranking_b??"—")+'</td><td>'+esc(c.status_a||"—")+'</td><td>'+esc(c.status_b||"—")+'</td></tr>').join("");
+    $("cmpTabela").innerHTML=x.mudancas_contas.map(c=>'<tr data-cmp-conta="'+esc(c.conta)+'"><td class="mono-id">'+esc(c.conta)+'</td><td>'+(c.score_a??"—")+'</td><td>'+(c.score_b??"—")+'</td><td>'+(c.delta_score??"—")+'</td><td>'+(c.ranking_a??"—")+'</td><td>'+(c.ranking_b??"—")+'</td><td>'+esc(c.status_a||"—")+'</td><td>'+esc(c.status_b||"—")+'</td></tr>').join("");
   }catch(e){N.ui.toast(esc(e.message),true);}
 }
 $("cnSalvar").addEventListener("click",salvarCenario);
