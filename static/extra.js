@@ -101,8 +101,18 @@ function renderPrevia(){
   if(!previa)return;
   const s=previa.resumo;
   $("impResumo").innerHTML='<div class="note '+(previa.valido?"":"warn")+'">'+s.contas+' contas · '+s.transacoes+' transações válidas · '+(s.erros_contas+s.erros_transacoes)+' erro(s). '+esc(previa.aviso)+'</div>';
-  const map=previa.mapeamento_sugerido.transacoes;
-  $("impMapa").innerHTML="<p style='font-size:12px;color:var(--ink-2)'>Mapeamento: "+Object.entries(map).map(([k,v])=>'<span class="chip">'+esc(k)+" ← "+esc(v||"não encontrado")+"</span>").join(" ")+"</p>";
+  const grupos=previa.mapeamento_sugerido||{};
+  const cabecalhos=previa.cabecalhos||{};
+  const rotulos={id_conta:"ID da conta",tipo_titular:"Tipo de titular",data_abertura:"Data de abertura",id_transacao:"ID da transação",conta_origem:"Conta de origem",conta_destino:"Conta de destino",valor:"Valor",data:"Data",hora:"Hora",tipo_transacao:"Tipo de transação"};
+  $("impMapa").innerHTML=["contas","transacoes"].map(grupo=>{
+    const headers=cabecalhos[grupo]||[];
+    const mapa=grupos[grupo]||{};
+    if(!headers.length)return "";
+    return '<div class="card mt"><div class="card-head"><div><h4>Mapeamento de '+(grupo==="contas"?"contas":"transações")+'</h4><p>Confira qual coluna da planilha corresponde a cada campo.</p></div></div><div class="card-body form-grid">'+Object.keys(mapa).map(campo=>{
+      const selecionado=mapa[campo]||"";
+      return '<div class="field"><label for="map_'+campo+'">'+esc(rotulos[campo]||campo)+'</label><select id="map_'+campo+'" data-campo="'+campo+'"><option value="">Não mapear</option>'+headers.map(h=>'<option value="'+esc(h)+'" '+(h===selecionado?"selected":"")+'>'+esc(h)+'</option>').join("")+'</select></div>';
+    }).join("")+'</div></div>';
+  }).join("");
   $("impPrevia").innerHTML=previa.previa.map((t,i)=>'<tr><td>'+(i+2)+'</td><td>'+esc(t.id_transacao)+'</td><td>'+esc(t.conta_origem)+'</td><td>'+esc(t.conta_destino)+'</td><td>'+N.fmtBRL(t.valor)+'</td><td>✔ válida</td></tr>').join("")+previa.erros_transacoes.map(e=>'<tr><td>'+e.linha+'</td><td colspan="5">'+esc(e.erro)+'</td></tr>').join("")+previa.erros_contas.map(e=>'<tr><td>'+e.linha+'</td><td colspan="5">'+esc(e.erro)+'</td></tr>').join("");
   $("impEnviar").disabled=!previa.valido||!$("impAceite").checked;
 }
@@ -110,6 +120,11 @@ async function previsualizar(){
   const file=$("impArquivo").files[0];
   if(!file){N.ui.toast("Selecione um arquivo XLSX ou CSV.",true);return;}
   const form=new FormData();form.append("arquivo",file);form.append("mascarar",$("impMascarar").checked?"true":"false");
+  const mapeamento={};
+  $("impMapa").querySelectorAll("select[data-campo]").forEach(select=>{
+    if(select.value)mapeamento[select.dataset.campo]=select.value;
+  });
+  form.append("mapeamento",JSON.stringify(mapeamento));
   try{
     const response=await fetch("/api/importacao/previa",{method:"POST",headers:{"X-Requested-With":"NEXO"},body:form});
     const body=await response.json().catch(()=>({}));
