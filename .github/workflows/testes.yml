@@ -25,6 +25,7 @@ jobs:
         run: python -m compileall -q main.py nucleo app banco app.py auth.py db.py envio_email.py criar_admin.py testar.py testar_login.py testes
       - name: Verificar JavaScript do frontend
         run: |
+          node --check static/js/core.js
           node --check static/app.js
           node --check static/extra.js
           node --check static/login.js
