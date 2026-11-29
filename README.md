@@ -28,7 +28,7 @@ use `iniciar.bat` ou `iniciar.sh`.
 
 **Primeira vez — 2 passos de configuração:**
 
-1. **E-mail (recuperação de senha):** copie `config.exemplo.ini` para `config.ini` e preencha a seção `[smtp]`.
+1. **E-mail (confirmação de cadastro e recuperação de senha):** copie `config.exemplo.ini` para `config.ini` e preencha a seção `[smtp]`.
    Para Gmail use uma *senha de app* (https://myaccount.google.com/apppasswords). Teste com
    `python envio_email.py seu@email.com`.
 2. **Administrador inicial:** `python criar_admin.py` (pede CPF/CNPJ, nome, e-mail e senha).
@@ -44,7 +44,7 @@ python -m venv .venv
 python -m pip install -r requirements.txt
 python app.py          # simulador web → http://127.0.0.1:5000
 python testar.py       # testes do backend e da API
-python testar_login.py # testes de login, cadastro, recuperação e cargos
+python testar_login.py # testes de login, confirmação, recuperação, convites e permissões
 python main.py         # (opcional) só gera saida/resultados_nexo.json
 ```
 
