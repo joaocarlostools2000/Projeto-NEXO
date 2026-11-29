@@ -101,23 +101,27 @@ def _grafo(transacoes: list[dict]):
     return adj, entradas, saidas, contraparte, por_conta
 
 
-def _caminhos_ciclo(adj: dict, tamanho_max: int) -> tuple[set[str], set[str]]:
+def _caminhos_ciclo(adj: dict, cadeia_min: int, ciclo_max: int) -> tuple[set[str], set[str]]:
+    """Busca caminhos simples e ciclos curtos com limite de expansão defensivo."""
     cadeia, ciclo = set(), set()
-    for inicio in adj:
+    limite_profundidade = max(int(cadeia_min), int(ciclo_max))
+    expandidos = 0
+    limite_expansoes = 20000
+    for inicio in sorted(adj):
         pilha = [(inicio, [inicio])]
-        while pilha:
+        while pilha and expandidos < limite_expansoes:
             atual, caminho = pilha.pop()
-            if len(caminho) >= 2 and len(caminho) >= tamanho_max:
-                continue
-            for prox in adj.get(atual, ()):
-                if prox == inicio and len(caminho) >= 2:
+            for prox in sorted(adj.get(atual, ())):
+                expandidos += 1
+                if prox == inicio and 2 <= len(caminho) <= ciclo_max:
                     ciclo.update(caminho)
-                elif prox not in caminho:
+                elif prox not in caminho and len(caminho) < limite_profundidade:
                     novo = caminho + [prox]
-                    if len(novo) >= 4:
+                    if len(novo) >= cadeia_min:
                         cadeia.update(novo)
-                    if len(novo) < max(tamanho_max + 1, 5):
-                        pilha.append((prox, novo))
+                    pilha.append((prox, novo))
+                if expandidos >= limite_expansoes:
+                    break
     return cadeia, ciclo
 
 
@@ -130,7 +134,7 @@ def avaliar_risco(dados: dict, parametros: dict | None = None) -> dict[str, Any]
     contas = {str(c["id"]): c for c in dados.get("contas", [])}
     transacoes = list(dados.get("transacoes", []))
     adj, entradas, saidas, contraparte, por_conta = _grafo(transacoes)
-    cadeia_ids, ciclo_ids = _caminhos_ciclo(adj, int(p["ciclo_max_contas"]))
+    cadeia_ids, ciclo_ids = _caminhos_ciclo(adj, int(p["cadeia_min_contas"]), int(p["ciclo_max_contas"]))
     comunidades = {str(c["id"]): set(map(str, c.get("contas", [])))
                    for c in dados.get("comunidades", [])}
     comunidade_da = {conta: cid for cid, membros in comunidades.items() for conta in membros}
