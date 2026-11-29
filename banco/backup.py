@@ -52,7 +52,7 @@ def _backup_mysql(destino: Path) -> None:
         cursor = conexao.cursor()
         cursor.execute("START TRANSACTION WITH CONSISTENT SNAPSHOT")
         cursor.execute("SHOW TABLES")
-        tabelas = [linha[0] for linha in cursor.fetchall()]
+        tabelas = [next(iter(linha.values())) for linha in cursor.fetchall()]
         partes = [
             "-- NEXO MySQL backup",
             "SET FOREIGN_KEY_CHECKS=0;",
@@ -61,13 +61,14 @@ def _backup_mysql(destino: Path) -> None:
         for tabela in tabelas:
             nome = str(tabela).replace("`", "``")
             cursor.execute(f"SHOW CREATE TABLE `{nome}`")
-            criacao = cursor.fetchone()[1]
+            definicao = cursor.fetchone()
+            criacao = next(v for k, v in definicao.items() if str(k).lower().startswith('create'))
             partes.extend([f"DROP TABLE IF EXISTS `{nome}`;", criacao + ";"])
             cursor.execute(f"SELECT * FROM `{nome}`")
             colunas = [desc[0] for desc in cursor.description]
             colunas_sql = ", ".join("`" + str(c).replace("`", "``") + "`" for c in colunas)
             for linha in cursor.fetchall():
-                valores = ", ".join(_sql_literal(v) for v in linha)
+                valores = ", ".join(_sql_literal(v) for v in linha.values())
                 partes.append(f"INSERT INTO `{nome}` ({colunas_sql}) VALUES ({valores});")
         partes.append("SET FOREIGN_KEY_CHECKS=1;")
         destino.write_text("\n".join(partes) + "\n", encoding="utf-8")
