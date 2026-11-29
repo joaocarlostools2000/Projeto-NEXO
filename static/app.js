@@ -453,28 +453,23 @@ const rede = (() => {
       <p style="font-size:12px;color:var(--ink-3)">${esc(e.observacao)}</p>`;
   }
 
-  let ligado = false;
-  function init(){
-    interacoes();
-    el("redeTabs").addEventListener("click", e=>{
-      const b = e.target.closest("button[data-tab]"); if(!b) return;
-      [...el("redeTabs").children].forEach(x=>x.classList.toggle("active", x===b));
-      ["grafo","padroes","comunidades","matriz"].forEach(t =>
-        el("tab-"+t).style.display = t===b.dataset.tab ? "" : "none");
-      if(b.dataset.tab==="matriz") matrizes();
-    });
-    el("matSel").addEventListener("change", matrizes);
-    ligado = true;
-  }
+  function init(){interacoes();}
   function atualizar(){
     if(!ligado) init();
-    const primeira = !Object.keys(posicoes).length;
-    preparar(); legenda(); estatisticas(); padroes(); comunidades();
-    if(el("redeTabs").querySelector("button[data-tab='matriz'].active")) matrizes();
-    primeira ? animar(320) : animar(90, 18);
+    legenda();estatisticas();padroes();comunidades();
+    if(grafo){grafo.configurar({corPor,focoCom,paleta,rotulos:mostrarRotulos});grafo.atualizar();}
+    if(el("redeTabs").querySelector("button[data-tab='matriz'].active"))matrizes();
   }
-  function rotulos(v){ mostrarRotulos = v; desenhar(); }
-  return {atualizar, redesenhar: desenhar, rotulos};
+  async function redesenhar(){
+    interacoes();
+    await garantirGrafo();
+    if(!estado.dados)return;
+    grafo.configurar({corPor,focoCom,paleta,rotulos:mostrarRotulos});
+    grafo.atualizar();
+  }
+  function rotulos(v){mostrarRotulos=!!v;if(grafo)grafo.configurar({rotulos:mostrarRotulos});}
+  return {atualizar,redesenhar,rotulos};
+
 })();
 
 /* ---------------------------------------------------------
