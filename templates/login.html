@@ -110,6 +110,13 @@
         <button type="button" class="link" data-ir="documento">Ir para o login</button>
       </form>
 
+      {% if google_disponivel %}
+      <div class="login-google" style="margin-top:18px;text-align:center">
+        <a class="btn largo" href="{{ url_for('auth_google') }}" style="display:block;text-decoration:none;background:#fff;color:#24364b;border:1px solid #d8e0ea">
+          Continuar com Google
+        </a>
+      </div>
+      {% endif %}
       <div class="msg-erro" id="erro" role="alert" hidden></div>
     </div>
   </main>
