@@ -9,6 +9,7 @@ Usuários, cargos e recuperação de senha: auth.py (SQLite) + envio_email.py (S
 import configparser
 import json
 import hashlib
+import math
 import secrets
 import threading
 from datetime import date, timedelta
@@ -154,6 +155,8 @@ def filtros_transacoes(linhas, args):
         raise ValueError("Filtros inválidos: use datas AAAA-MM-DD e valores numéricos.")
     if inicio and fim and inicio > fim:
         raise ValueError("A data inicial não pode ser posterior à data final.")
+    if any(v is not None and not math.isfinite(v) for v in (minimo, maximo)):
+        raise ValueError("Os valores mínimo e máximo precisam ser números finitos.")
     if (minimo is not None and minimo < 0) or (maximo is not None and maximo < 0):
         raise ValueError("Os valores mínimo e máximo não podem ser negativos.")
     if minimo is not None and maximo is not None and minimo > maximo:
@@ -498,6 +501,28 @@ def api_listar_contas():
         "pagina": pagina, "limite": limite, "total": total,
         "paginas": (total + limite - 1) // limite
     }})
+
+
+@app.get("/api/contas/<conta>")
+@exige("consultar")
+def api_detalhe_conta(conta):
+    with trava:
+        dados = resultados(dias_param())
+    detalhe = next((item for item in dados["contas"] if item["id"] == conta), None)
+    if detalhe is None:
+        return erro_auth("Conta não encontrada na base atual.", 404)
+    transacoes = [t for t in dados["transacoes"] if t["de"] == conta or t["para"] == conta]
+    conexoes = [a for a in dados["rede"]["arestas"] if a["de"] == conta or a["para"] == conta]
+    risco = avaliar_risco(dados, parametros_risco)
+    indicador = next((item for item in risco["contas"] if item["conta"] == conta), None)
+    return jsonify({
+        "conta": detalhe,
+        "transacoes": transacoes,
+        "conexoes": conexoes,
+        "indicadores": indicador,
+        "caso": repositorio.obter_caso(conta) if auth.tem_permissao(usuario_atual(), "investigar") else None,
+        "aviso": "Indicadores estruturais não comprovam fraude ou irregularidade; servem apenas para priorizar verificação humana.",
+    })
 
 
 @app.get("/api/transacoes")
