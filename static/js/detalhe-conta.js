@@ -1,19 +1,19 @@
 /* NEXO — módulo de detalhe e histórico de uma conta. */
-export function criarDetalheConta({estado, charts, fmtData, fmtBRL, fmtNum, esc, pill, api, ui}) {
+export function criarDetalheConta({estado, charts, fmtData, fmtBRL, fmtNum, esc, pill, request, ui}) {
 
   const nomes = {degree:"Degree", betweenness:"Betweenness", closeness:"Closeness", flow:"Flow", imbalance:"Imbalance"};
   const api = {atual:null, render};
   async function carregarCaso(id){
     const card=el("investigacaoCard");
     try{
-      const r=await api("/api/casos/"+encodeURIComponent(id));
+      const r=await request("/api/casos/"+encodeURIComponent(id));
       card.hidden=false;
       el("invSituacao").value=r.caso?.situacao||"pendente";
       el("invHistorico").innerHTML=r.historico.map(h=>'<li><strong>'+esc(h.situacao)+'</strong> · '+esc(h.usuario)+' · '+fmtDataHora(h.criado_em)+'<p>'+esc(h.comentario)+'</p></li>').join("")||"<li>Nenhum registro de investigação para esta conta.</li>";
       el("formInvest").onsubmit=async e=>{
         e.preventDefault();
         try{
-          await api("/api/casos/"+encodeURIComponent(id),{method:"POST",body:JSON.stringify({
+          await request("/api/casos/"+encodeURIComponent(id),{method:"POST",body:JSON.stringify({
             situacao:el("invSituacao").value,comentario:el("invComentario").value.trim()
           })});
           el("invComentario").value="";
