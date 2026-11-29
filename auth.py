@@ -323,6 +323,10 @@ def verificar_token_confirmacao(token):
 def confirmar_email(token, ip=None):
     with conectar() as c:
         registro = _token_confirmacao_valido(c, token)
+        usuario = c.execute("SELECT * FROM usuarios WHERE id = ?",
+                            (registro["usuario_id"],)).fetchone()
+        if usuario is None or not usuario["ativo"]:
+            raise ErroAuth("Cadastro não encontrado ou desativado.")
         c.execute("UPDATE usuarios SET email_confirmado = 1 WHERE id = ?",
                   (registro["usuario_id"],))
         c.execute("UPDATE tokens_confirmacao SET usado = 1 WHERE id = ?", (registro["id"],))
