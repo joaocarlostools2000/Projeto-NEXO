@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEXO — Aceitar convite</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+<style>
+.convite-wrap{min-height:100vh;display:grid;place-items:center;padding:24px;background:#f3f6fa}
+.convite-card{width:min(100%,480px);background:#fff;padding:32px;border-radius:18px;box-shadow:0 18px 55px #10243b18}
+.convite-card h1{margin:0 0 8px;color:#0b1f3a}.convite-card p{color:#526176}
+.convite-card label{display:block;margin:16px 0 6px;font-weight:600}
+.convite-card input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box}
+.convite-card button{margin-top:20px;width:100%;padding:13px;border:0;border-radius:8px;background:#1b5fa8;color:white;font-weight:700;cursor:pointer}
+.convite-card button:disabled{opacity:.6;cursor:wait}.convite-msg{margin-top:16px;padding:12px;border-radius:8px;background:#eef3f8}
+</style>
+</head>
+<body>
+<main class="convite-wrap">
+<section class="convite-card">
+<h1>NEXO</h1>
+<p id="estadoConvite">Validando seu convite…</p>
+<form id="formConvite" hidden>
+<label for="email">E-mail do convite</label>
+<input id="email" type="email" readonly required>
+<label for="documento">CPF ou CNPJ</label>
+<input id="documento" inputmode="numeric" maxlength="18" required>
+<label for="nome">Nome completo ou razão social</label>
+<input id="nome" autocomplete="name" required minlength="3">
+<label for="senha">Criar senha</label>
+<input id="senha" type="password" autocomplete="new-password" required minlength="8">
+<label for="confirmacao">Confirmar senha</label>
+<input id="confirmacao" type="password" autocomplete="new-password" required minlength="8">
+<button id="aceitar" type="submit">Aceitar convite e criar acesso</button>
+</form>
+<div id="mensagem" class="convite-msg" role="status" hidden></div>
+</section>
+</main>
+<script>
+(() => {
+  const token = new URLSearchParams(location.search).get("token") || "";
+  const form = document.getElementById("formConvite");
+  const estado = document.getElementById("estadoConvite");
+  const mensagem = document.getElementById("mensagem");
+  const mostrar = (texto, erro=false) => {
+    mensagem.textContent = texto;
+    mensagem.hidden = false;
+    mensagem.style.background = erro ? "#fff0f0" : "#edf7f0";
+  };
+  const digitos = valor => String(valor || "").replace(/\\D/g, "");
+  document.getElementById("documento").addEventListener("input", e => {
+    e.target.value = digitos(e.target.value).slice(0,14);
+  });
+  fetch("/auth/convite?token=" + encodeURIComponent(token))
+    .then(async r => { const d=await r.json(); if(!r.ok) throw new Error(d.erro || "Convite inválido."); return d; })
+    .then(d => {
+      estado.textContent = "Convite para " + d.cargo_nome + ". Conclua os dados para ativar seu acesso.";
+      document.getElementById("email").value = d.email;
+      form.hidden = false;
+    })
+    .catch(e => { estado.textContent = "Não foi possível validar o convite."; mostrar(e.message, true); });
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const botao = document.getElementById("aceitar");
+    botao.disabled = true;
+    try {
+      const r = await fetch("/auth/convite/aceitar", {
+        method:"POST",
+        headers:{"Content-Type":"application/json","X-Requested-With":"NEXO"},
+        body:JSON.stringify({token,email:document.getElementById("email").value,
+          documento:document.getElementById("documento").value,nome:document.getElementById("nome").value,
+          senha:document.getElementById("senha").value,confirmacao:document.getElementById("confirmacao").value})
+      });
+      const d=await r.json();
+      if(!r.ok) throw new Error(d.erro || "Não foi possível aceitar o convite.");
+      mostrar("Cadastro concluído. Redirecionando para o NEXO…");
+      location.href="/";
+    } catch(err) { mostrar(err.message, true); }
+    finally { botao.disabled = false; }
+  });
+})();
+</script>
+</body>
+</html>
