@@ -1,0 +1,119 @@
+"""Repositório de simulações, cenários, casos e cache do NEXO."""
+from __future__ import annotations
+
+import json
+import zlib
+from datetime import datetime
+import db
+
+LIMITE_SIMULACOES = 200
+
+def _agora():
+    return datetime.utcnow().isoformat(timespec="seconds")
+
+def listar_transacoes_simuladas(usuario_id: int) -> list[dict]:
+    with db.conectar() as c:
+        linhas = c.execute(
+            """SELECT id_transacao, conta_origem, conta_destino, valor, data, hora, tipo_transacao
+               FROM simulacao_transacoes WHERE usuario_id = ? ORDER BY criado_em, id_transacao""",
+            (usuario_id,),
+        ).fetchall()
+    return [{"id_transacao": x["id_transacao"], "conta_origem": x["conta_origem"],
+             "conta_destino": x["conta_destino"], "valor": str(x["valor"]),
+             "data": str(x["data"]), "hora": str(x["hora"])[:5],
+             "tipo_transacao": x["tipo_transacao"]} for x in linhas]
+
+def proximo_id_simulacao(usuario_id: int) -> str:
+    linhas = listar_transacoes_simuladas(usuario_id)
+    usados = {x["id_transacao"] for x in linhas}
+    numero = 1
+    while f"S{numero:04d}" in usados:
+        numero += 1
+    return f"S{numero:04d}"
+
+def adicionar_transacao_simulada(usuario_id: int, transacao: dict) -> None:
+    with db.conectar() as c:
+        qtd = c.execute("SELECT COUNT(*) AS total FROM simulacao_transacoes WHERE usuario_id = ?",
+                        (usuario_id,)).fetchone()["total"]
+        if int(qtd) >= LIMITE_SIMULACOES:
+            raise ValueError(f"Limite de {LIMITE_SIMULACOES} transações simuladas por usuário atingido.")
+        c.execute(
+            """INSERT INTO simulacao_transacoes
+               (usuario_id, id_transacao, conta_origem, conta_destino, valor, data, hora, tipo_transacao, criado_em)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (usuario_id, transacao["id_transacao"], transacao["conta_origem"],
+             transacao["conta_destino"], transacao["valor"], transacao["data"],
+             transacao["hora"], transacao["tipo_transacao"], _agora()),
+        )
+
+def remover_transacao_simulada(usuario_id: int, ident: str) -> bool:
+    with db.conectar() as c:
+        c.execute("DELETE FROM simulacao_transacoes WHERE usuario_id = ? AND id_transacao = ?",
+                  (usuario_id, ident))
+        return getattr(c.bruta, "rowcount", 0) > 0
+
+def limpar_simulacoes(usuario_id: int) -> None:
+    with db.conectar() as c:
+        c.execute("DELETE FROM simulacao_transacoes WHERE usuario_id = ?", (usuario_id,))
+
+def salvar_cenario(usuario_id: int, nome: str, payload: dict) -> int:
+    nome = str(nome or "").strip()
+    if not nome or len(nome) > 120:
+        raise ValueError("O nome do cenário deve ter de 1 a 120 caracteres.")
+    texto = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    with db.conectar() as c:
+        cur = c.execute("INSERT INTO cenarios (usuario_id, nome, payload_json, criado_em) VALUES (?, ?, ?, ?)",
+                        (usuario_id, nome, texto, _agora()))
+        return int(getattr(cur, "lastrowid", 0) or 0)
+
+def listar_cenarios(usuario_id: int) -> list[dict]:
+    with db.conectar() as c:
+        linhas = c.execute("SELECT id, nome, criado_em FROM cenarios WHERE usuario_id = ? ORDER BY id DESC",
+                           (usuario_id,)).fetchall()
+    return [dict(x) for x in linhas]
+
+def buscar_cenario(usuario_id: int, cenario_id: int) -> dict | None:
+    with db.conectar() as c:
+        linha = c.execute("SELECT id, nome, payload_json, criado_em FROM cenarios WHERE usuario_id = ? AND id = ?",
+                          (usuario_id, cenario_id)).fetchone()
+    if not linha:
+        return None
+    return {"id": linha["id"], "nome": linha["nome"],
+            "payload": json.loads(linha["payload_json"]), "criado_em": linha["criado_em"]}
+
+def excluir_cenario(usuario_id: int, cenario_id: int) -> bool:
+    with db.conectar() as c:
+        c.execute("DELETE FROM cenarios WHERE usuario_id = ? AND id = ?", (usuario_id, cenario_id))
+        return getattr(c.bruta, "rowcount", 0) > 0
+
+def registrar_caso(conta_id: str, situacao: str, comentario: str, usuario: str) -> None:
+    if len(str(comentario or "").strip()) < 5:
+        raise ValueError("O comentário precisa ter pelo menos 5 caracteres.")
+    agora = _agora()
+    with db.conectar() as c:
+        c.execute("DELETE FROM casos WHERE conta_id = ?", (conta_id,))
+        c.execute("INSERT INTO casos (conta_id, situacao, atualizado_por, atualizado_em) VALUES (?, ?, ?, ?)",
+                  (conta_id, situacao, usuario, agora))
+        c.execute("INSERT INTO casos_historico (conta_id, situacao, comentario, usuario, criado_em) VALUES (?, ?, ?, ?, ?)",
+                  (conta_id, situacao, comentario.strip(), usuario, agora))
+
+def historico_caso(conta_id: str) -> list[dict]:
+    with db.conectar() as c:
+        linhas = c.execute("SELECT situacao, comentario, usuario, criado_em FROM casos_historico WHERE conta_id = ? ORDER BY id DESC",
+                           (conta_id,)).fetchall()
+    return [dict(x) for x in linhas]
+
+def obter_cache(assinatura: str) -> dict | None:
+    with db.conectar() as c:
+        linha = c.execute("SELECT resultado FROM analises_cache WHERE assinatura = ?", (assinatura,)).fetchone()
+    if not linha:
+        return None
+    return json.loads(zlib.decompress(linha["resultado"]).decode("utf-8"))
+
+def salvar_cache(assinatura: str, resultado: dict) -> None:
+    conteudo = zlib.compress(json.dumps(resultado, ensure_ascii=False, allow_nan=False).encode("utf-8"), level=6)
+    agora = _agora()
+    with db.conectar() as c:
+        c.execute("DELETE FROM analises_cache WHERE assinatura = ?", (assinatura,))
+        c.execute("INSERT INTO analises_cache (assinatura, resultado, criado_em) VALUES (?, ?, ?)",
+                  (assinatura, conteudo, agora))
