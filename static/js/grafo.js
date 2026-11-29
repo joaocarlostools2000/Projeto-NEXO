@@ -113,12 +113,26 @@ export async function criarGrafo(container, {estado, aoSelecionar, aoSobrevoar, 
       nodeRepulsion:8500,idealEdgeLength:105,edgeElasticity:90,gravity:0.22,
       numIter:450,randomize:false,componentSpacing:95}).run();
   }
+  function desenharMinimapa() {
+    const canvas=container.parentElement?.querySelector("#minimapa canvas");
+    if(!canvas) return;
+    const ctx=canvas.getContext("2d"); if(!ctx) return;
+    const w=canvas.width,h=canvas.height,ns=cy.nodes();
+    ctx.clearRect(0,0,w,h);ctx.fillStyle=corFundo;ctx.fillRect(0,0,w,h);
+    if(!ns.length)return;
+    const xs=ns.map(n=>n.position("x")),ys=ns.map(n=>n.position("y"));
+    const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+    const sx=x=>8+(x-minX)/Math.max(1,maxX-minX)*(w-16),sy=y=>8+(y-minY)/Math.max(1,maxY-minY)*(h-16);
+    ctx.strokeStyle=corLinha;ctx.lineWidth=1;
+    cy.edges().forEach(e=>{const a=e.source().position(),b=e.target().position();ctx.beginPath();ctx.moveTo(sx(a.x),sy(a.y));ctx.lineTo(sx(b.x),sy(b.y));ctx.stroke();});
+    ns.forEach(n=>{const p=n.position();ctx.beginPath();ctx.arc(sx(p.x),sy(p.y),2.8,0,Math.PI*2);ctx.fillStyle=n.style("background-color");ctx.fill();});
+  }
   cy.on("tap","node",evt=>aoSelecionar?.(evt.target.data("conta")));
   cy.on("mouseover","node",evt=>aoSobrevoar?.(evt.target.data(),evt.originalEvent));
   cy.on("mouseout","node",()=>aoSobrevoar?.(null));
   cy.on("dragfree","node",guardarPosicoes);
-  cy.on("layoutstop",guardarPosicoes);
-  cy.on("pan zoom",()=>{});
+  cy.on("layoutstop",()=>{guardarPosicoes();desenharMinimapa();});
+  cy.on("pan zoom",desenharMinimapa);
   function configurar(opcoes={}) {
     if("corPor" in opcoes) corPor=opcoes.corPor;
     if("focoCom" in opcoes) focoCom=opcoes.focoCom;
