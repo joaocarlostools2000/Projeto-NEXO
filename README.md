@@ -127,8 +127,9 @@ apenas com as transações do período, contado a partir da data mais recente da
 A branch inclui login Google OIDC com PKCE (opcional), confirmação de e-mail para cadastros
 públicos, convites administrativos, backups com acesso restrito e exportação de comparação
 em PDF/XLSX/CSV/DOCX/PPTX/JSON. Esses fluxos exigem configuração própria de SMTP e, para
-Google, credenciais OAuth do projeto. A branch ainda precisa de execução completa dos testes,
-revisão funcional da interface e validação de implantação antes de produção.
+Google, credenciais OAuth do projeto. Os testes automatizados da branch passaram no GitHub Actions;
+a validação final da interface, a configuração da conta Square Cloud e o teste do deploy ainda
+precisam ser feitos no ambiente de hospedagem.
 
 ## Preparação para deploy na Square Cloud
 
