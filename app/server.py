@@ -60,8 +60,8 @@ except (db.ErroBanco, ValueError, RuntimeError) as erro_inicial:
     raise SystemExit(f"\n[ERRO] Não foi possível carregar a base ({db.descricao()}): {erro_inicial}\n"
                      "Rode: python diagnostico.py") from erro_inicial
 FONTE_DADOS = db.descricao()
-parametros_risco = None
-regras_bancarias = validar_regras()
+parametros_risco = validar_parametros(repositorio.carregar_parametros_risco())
+regras_bancarias = validar_regras(repositorio.carregar_regras_modalidade())
 
 
 def linha_csv(t):
@@ -474,6 +474,7 @@ def api_parametros_risco():
                         "padrao": PARAMETROS_PADRAO, "info": PARAMETROS_INFO})
     try:
         parametros_risco = validar_parametros({**(parametros_risco or {}), **corpo()})
+        repositorio.salvar_parametros_risco(parametros_risco)
     except ValueError as erro:
         return erro_auth(erro)
     return jsonify({"parametros": parametros_risco})
@@ -494,7 +495,55 @@ def api_alterar_modalidade(regra):
     except ValueError as erro:
         return erro_auth(erro)
     regras_bancarias[regra] = atualizada[regra]
+    repositorio.salvar_regra_modalidade(regra, atualizada[regra]["acao"])
     return jsonify({"regra": regra, "configuracao": regras_bancarias[regra]})
+
+
+@app.get("/api/casos")
+@exige("investigar")
+def api_casos():
+    return jsonify({"casos": repositorio.listar_casos()})
+
+
+@app.route("/api/casos/<conta>", methods=["GET", "POST"])
+@exige("investigar")
+def api_caso(conta):
+    if not any(c["id_conta"] == conta for c in BASE_CONTAS):
+        return erro_auth("Conta não encontrada na base atual.", 404)
+    if request.method == "GET":
+        dados = resultados()
+        detalhe = next((c for c in dados["contas"] if c["id"] == conta), None)
+        return jsonify({"conta": detalhe, "caso": repositorio.obter_caso(conta),
+                        "historico": repositorio.historico_caso(conta)})
+    d = corpo()
+    situacao = str(d.get("situacao", "")).strip()
+    comentario = str(d.get("comentario", "")).strip()
+    if situacao not in {"pendente", "em_verificacao", "verificado", "encerrado"}:
+        return erro_auth("Situação inválida para o caso.")
+    if len(comentario) < 5:
+        return erro_auth("O comentário precisa ter pelo menos 5 caracteres.")
+    usuario = usuario_atual()
+    try:
+        repositorio.registrar_caso(conta, situacao, comentario, usuario["nome"])
+    except ValueError as erro:
+        return erro_auth(erro)
+    auth.registrar("caso_atualizado", None, f"{conta}: {situacao}", request.remote_addr)
+    return jsonify({"caso": repositorio.obter_caso(conta)}), 201
+
+
+@app.route("/api/preferencias", methods=["GET", "PUT"])
+@exige("configurar")
+def api_preferencias():
+    uid = session["uid"]
+    if request.method == "GET":
+        return jsonify({"preferencias": repositorio.carregar_preferencias(uid)})
+    valores = corpo().get("preferencias", corpo())
+    if not isinstance(valores, dict) or len(valores) > 30:
+        return erro_auth("Envie um objeto de preferências válido.")
+    if any(not str(k).strip() or len(str(k)) > 80 for k in valores):
+        return erro_auth("Nome de preferência inválido.")
+    repositorio.salvar_preferencias(uid, valores)
+    return jsonify({"preferencias": repositorio.carregar_preferencias(uid)})
 
 
 @app.get("/api/importacao/modelo")
