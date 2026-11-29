@@ -177,8 +177,11 @@ tbody tr.clickable:hover{background:var(--blue-soft)}
 
 /* grafo */
 .graph-shell{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
-#graph{display:block;width:100%;height:auto;touch-action:none;background:
+#graph{display:block;position:relative;width:100%;height:620px;min-height:480px;touch-action:none;background:
   radial-gradient(circle at 1px 1px, var(--line) 1px, transparent 0) 0 0/22px 22px}
+#minimapa{position:absolute;left:12px;bottom:12px;width:180px;height:110px;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--surface);opacity:.92;pointer-events:none;box-shadow:var(--shadow)}
+#minimapa canvas{display:block;width:100%;height:100%}
+.graph-info{position:absolute;left:204px;bottom:15px;padding:6px 10px;border:1px solid var(--line);border-radius:7px;background:var(--surface);font-size:11px;color:var(--ink-2);pointer-events:none}
 .graph-tools{position:absolute;top:12px;right:12px;display:flex;flex-direction:column;gap:6px}
 .graph-tools button{width:32px;height:32px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);cursor:pointer;font-size:15px;line-height:1}
 .tooltip{position:fixed;pointer-events:none;z-index:60;background:var(--navy);color:#EAF1F9;border-radius:8px;padding:9px 12px;font-size:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;transition:opacity .12s}
