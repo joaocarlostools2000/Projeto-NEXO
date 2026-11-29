@@ -50,7 +50,8 @@ def cliente():
 
 # ---- página protegida sem login → redireciona para /login
 c = cliente()
-assert c.get("/").status_code == 302 and "/login" in c.get("/").headers["Location"]
+assert c.get("/").status_code == 200  # página pública
+assert c.get("/app").status_code == 302 and "/login" in c.get("/app").headers["Location"]
 assert c.get("/api/resultados").status_code == 401
 
 # ---- sem cabeçalho anti-CSRF o POST é recusado
@@ -69,7 +70,8 @@ r = c.post("/auth/cadastrar", headers=H, json={"documento": "11.222.333/0001-81"
                                                "email": "contato@empresa.test", "senha": "Empresa2026",
                                                "confirmacao": "Empresa2026", "cargo": "administrador"})
 assert r.status_code == 201 and r.get_json()["usuario"]["cargo"] == "visualizador"  # cargo do pedido é ignorado
-assert c.get("/").status_code == 200                                                  # já entra logado
+assert c.get("/").status_code == 200                                                  # página pública
+assert c.get("/app").status_code == 200                                                # aplicação autenticada
 dup = c.post("/auth/cadastrar", headers=H, json={"documento": CNPJ, "nome": "Outra", "email": "o@o.com",
                                                  "senha": "Senha123", "confirmacao": "Senha123"})
 assert dup.status_code == 400 and "Já existe" in dup.get_json()["erro"]
