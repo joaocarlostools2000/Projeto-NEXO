@@ -54,10 +54,21 @@ H = {'X-Requested-With': 'NEXO'}
 assert cliente.post('/auth/entrar', headers=H, json={'documento': '52998224725', 'senha': 'Senha123'}).status_code == 200
 base = cliente.get('/api/resultados').get_json()
 assert base['dashboard']['total_transacoes'] == 160
+risco = cliente.get('/api/risco').get_json()
+assert len(risco['contas']) == 40 and 'evidencias' in risco['contas'][0]
+parametros = cliente.get('/api/parametros-risco').get_json()
+assert 'volume_min' in parametros['parametros']
+assert cliente.post('/api/parametros-risco', headers=H, json={'volume_min': 20000}).status_code == 200
+assert cliente.get('/api/modalidades').status_code == 200
+assert cliente.post('/api/modalidades/ted_dia_util', headers=H, json={'acao': 'alertar'}).status_code == 403
 assert cliente.get('/api/resultados?dias=7').get_json()['dashboard']['total_transacoes'] < 160
 r = cliente.post('/api/transacoes', headers=H, json={'de': 'C001', 'para': 'C030', 'valor': '1000',
                                           'data': '2026-09-15', 'hora': '10:30', 'tipo': 'PIX'})
 assert r.status_code == 201 and r.get_json()['impacto']
+assert 'validacao_bancaria' in r.get_json()
+bloqueada = cliente.post('/api/transacoes', headers=H, json={'de': 'C001', 'para': 'C030', 'valor': '100',
+                                                   'data': '2026-09-19', 'hora': '12:00', 'tipo': 'TED'})
+assert bloqueada.status_code == 400 and 'validacao_bancaria' in bloqueada.get_json()
 assert cliente.get('/api/resultados').get_json()['dashboard']['total_transacoes'] == 161
 assert cliente.post('/api/transacoes', headers=H, json={'de': 'C001', 'para': 'C001', 'valor': '5',
                                              'data': '2026-09-15', 'hora': '10:00'}).status_code == 400
