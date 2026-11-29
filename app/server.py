@@ -21,6 +21,7 @@ import auth
 import envio_email
 import db
 from banco.migracoes import migrar
+from banco import repositorio
 import main
 from nucleo.risco import avaliar_risco, validar_parametros, PARAMETROS_PADRAO, PARAMETROS_INFO
 from nucleo.comparacao import comparar, compacto
@@ -59,7 +60,6 @@ except (db.ErroBanco, ValueError, RuntimeError) as erro_inicial:
     raise SystemExit(f"\n[ERRO] Não foi possível carregar a base ({db.descricao()}): {erro_inicial}\n"
                      "Rode: python diagnostico.py") from erro_inicial
 FONTE_DADOS = db.descricao()
-simuladas = []  # linhas no formato do CSV de transações
 parametros_risco = None
 regras_bancarias = validar_regras()
 
@@ -70,14 +70,21 @@ def linha_csv(t):
             "tipo_transacao": t["tipo"]}
 
 
-def todas_transacoes():
-    """Base original + simuladas, revalidadas juntas pelo backend."""
-    linhas = [linha_csv(t) for t in BASE_TRANSACOES] + simuladas
+def simuladas_usuario():
+    """Retorna somente as transações simuladas do usuário autenticado."""
+    uid = session.get("uid")
+    return repositorio.listar_transacoes_simuladas(uid) if uid else []
+
+
+def todas_transacoes(simuladas=None):
+    """Base original + simulações do usuário atual, revalidadas juntas."""
+    linhas = [linha_csv(t) for t in BASE_TRANSACOES] + list(simuladas if simuladas is not None else simuladas_usuario())
     return main.validar_dados(BASE_CONTAS, linhas)
 
 
 def resultados(dias=0):
-    contas, transacoes = todas_transacoes()
+    simuladas = simuladas_usuario()
+    contas, transacoes = todas_transacoes(simuladas)
     referencia = max(date.fromisoformat(t["data"]) for t in transacoes)
     if dias:
         inicio = referencia - timedelta(days=dias - 1)
@@ -325,8 +332,10 @@ def api_nova_transacao():
     d = corpo()
     with trava:
         antes = resumo_contas(resultados())
+        uid = session["uid"]
+        simuladas = simuladas_usuario()
         nova = {
-            "id_transacao": f"S{len(simuladas) + 1:04d}",
+            "id_transacao": repositorio.proximo_id_simulacao(uid),
             "conta_origem": str(d.get("de", "")).strip().upper(),
             "conta_destino": str(d.get("para", "")).strip().upper(),
             "valor": str(d.get("valor", "")).replace(",", "."),
@@ -334,8 +343,6 @@ def api_nova_transacao():
             "hora": str(d.get("hora", "")),
             "tipo_transacao": str(d.get("tipo", "PIX")).strip() or "PIX",
         }
-        while any(s["id_transacao"] == nova["id_transacao"] for s in simuladas):
-            nova["id_transacao"] = f"S{int(nova['id_transacao'][1:]) + 1:04d}"
         try:
             instituicoes = atribuir_instituicoes(BASE_CONTAS, BASE_TRANSACOES + [
                 {**s, "de": s["conta_origem"], "para": s["conta_destino"],
@@ -345,11 +352,10 @@ def api_nova_transacao():
             if not validacao_bancaria["valida"]:
                 return jsonify({"erro": "Transação bloqueada pelas regras bancárias simuladas.",
                                 "validacao_bancaria": validacao_bancaria}), 400
-            simuladas.append(nova)
+            repositorio.adicionar_transacao_simulada(uid, nova)
             depois = resumo_contas(resultados())
         except ValueError as erro:
-            if simuladas and simuladas[-1] is nova:
-                simuladas.pop()
+            repositorio.remover_transacao_simulada(uid, nova["id_transacao"])
             return jsonify({"erro": str(erro)}), 400
     impacto = []
     for id_conta, novo in depois.items():
@@ -366,18 +372,16 @@ def api_nova_transacao():
 @exige("simular")
 def api_remover_transacao(tid):
     with trava:
-        for i, s in enumerate(simuladas):
-            if s["id_transacao"] == tid:
-                simuladas.pop(i)
-                return jsonify({"removida": tid})
-    return jsonify({"erro": "Somente transações simuladas podem ser removidas."}), 404
+        if repositorio.remover_transacao_simulada(session["uid"], tid):
+            return jsonify({"removida": tid})
+    return jsonify({"erro": "Somente transações simuladas do usuário atual podem ser removidas."}), 404
 
 
 @app.post("/api/simulacao/restaurar")
 @exige("simular")
 def api_restaurar():
     with trava:
-        simuladas.clear()
+        repositorio.limpar_simulacoes(session["uid"])
     return jsonify({"ok": True})
 
 

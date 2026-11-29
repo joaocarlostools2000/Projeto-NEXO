@@ -46,6 +46,22 @@ def adicionar_transacao_simulada(usuario_id: int, transacao: dict) -> None:
              transacao["hora"], transacao["tipo_transacao"], _agora()),
         )
 
+def substituir_simulacoes(usuario_id: int, transacoes: list[dict]) -> None:
+    if len(transacoes) > LIMITE_SIMULACOES:
+        raise ValueError(f"Limite de {LIMITE_SIMULACOES} transações simuladas por usuário atingido.")
+    agora = _agora()
+    with db.conectar() as c:
+        c.execute("DELETE FROM simulacao_transacoes WHERE usuario_id = ?", (usuario_id,))
+        for t in transacoes:
+            c.execute(
+                """INSERT INTO simulacao_transacoes
+                   (usuario_id, id_transacao, conta_origem, conta_destino, valor, data, hora, tipo_transacao, criado_em)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (usuario_id, t["id_transacao"], t["conta_origem"], t["conta_destino"],
+                 t["valor"], t["data"], t["hora"], t["tipo_transacao"], agora),
+            )
+
+
 def remover_transacao_simulada(usuario_id: int, ident: str) -> bool:
     with db.conectar() as c:
         cur = c.execute("DELETE FROM simulacao_transacoes WHERE usuario_id = ? AND id_transacao = ?",
