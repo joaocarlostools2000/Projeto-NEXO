@@ -482,8 +482,12 @@ def api_matrizes():
 @app.get("/api/contas")
 @exige("consultar")
 def api_listar_contas():
-    with trava:
-        dados = resultados(dias_param())
+    filtros = any(request.args.get(k) for k in ("inicio", "fim", "start", "end", "tipos", "types", "min", "max", "valor_min", "valor_max"))
+    try:
+        with trava:
+            dados = resultados_com_filtros(request.args) if filtros else resultados(dias_param())
+    except ValueError as erro:
+        return erro_auth(erro, 400)
     contas = dados["contas"]
     busca = request.args.get("q", "").strip().casefold()
     status = request.args.get("status", "").strip().casefold()
@@ -733,8 +737,12 @@ def api_excluir_cenario(cenario_id):
 @app.get("/api/risco")
 @exige("investigar")
 def api_risco():
-    with trava:
-        dados = resultados(dias_param())
+    filtros = any(request.args.get(k) for k in ("inicio", "fim", "start", "end", "tipos", "types", "min", "max", "valor_min", "valor_max"))
+    try:
+        with trava:
+            dados = resultados_com_filtros(request.args) if filtros else resultados(dias_param())
+    except ValueError as erro:
+        return erro_auth(erro, 400)
     return jsonify(avaliar_risco(dados, parametros_risco))
 
 
