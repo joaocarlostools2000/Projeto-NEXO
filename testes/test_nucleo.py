@@ -5,6 +5,7 @@ from nucleo.analise import calcular, validar_dados
 from nucleo.bancario import atribuir_instituicoes, avaliar_transacao, validar_regras
 from nucleo.comparacao import comparar, compacto
 from nucleo.configuracao import carregar_configuracao, modo_banco
+from nucleo.importacao import prever_importacao, LIMITE_BYTES
 from nucleo.risco import avaliar_risco, validar_parametros
 
 class TesteNucleo(unittest.TestCase):
@@ -67,6 +68,17 @@ class TesteNucleo(unittest.TestCase):
             validar_parametros({"parametro_inexistente": 1})
         with self.assertRaises(ValueError):
             validar_regras({"pix_24h": {"acao": "ignorar"}})
+
+    def test_importacao_csv_com_anonimizacao(self):
+        csv = ("id_transacao,conta_origem,conta_destino,valor,data,hora,tipo_transacao\\n"
+               "X1,conta-A,conta-B,100.00,2026-11-02,10:30,PIX\\n").encode()
+        previa = prever_importacao("transacoes.csv", csv, mascarar=True)
+        self.assertTrue(previa["valido"])
+        self.assertEqual(previa["resumo"]["contas"], 2)
+        self.assertEqual(previa["transacoes"][0]["id_transacao"], "T0001")
+        self.assertEqual(previa["transacoes"][0]["conta_origem"], "C001")
+        with self.assertRaises(ValueError):
+            prever_importacao("transacoes.csv", b"x" * (LIMITE_BYTES + 1))
 
     def test_precedencia_configuracao(self):
         cfg = carregar_configuracao(raiz=".", ambiente={"NEXO_BANCO": "local", "DB_HOST": "servidor"})

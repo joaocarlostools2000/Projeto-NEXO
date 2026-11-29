@@ -131,13 +131,17 @@ def prever_importacao(
     mapa_contas.update({k: v for k, v in (mapeamento or {}).items() if k in {"id_conta", "tipo_titular", "data_abertura"}})
 
     contas, erros_contas = [], []
+    ids_contas_vistos = set()
     for numero, linha in enumerate(linhas_contas, start=2):
         try:
             ident = _conta_id(_selecionar(linha, "id_conta", mapa_contas))
+            if ident in ids_contas_vistos:
+                raise ValueError(f"ID de conta duplicado: {ident}.")
             tipo = _selecionar(linha, "tipo_titular", mapa_contas)
             abertura = _selecionar(linha, "data_abertura", mapa_contas)
             date.fromisoformat(abertura[:10])
             contas.append({"id_conta": ident, "tipo_titular": tipo, "data_abertura": abertura[:10]})
+            ids_contas_vistos.add(ident)
         except ValueError as erro:
             erros_contas.append({"linha": numero, "erro": str(erro)})
 
@@ -161,10 +165,12 @@ def prever_importacao(
                 "conta_origem": _selecionar(linha, "conta_origem", mapa),
                 "conta_destino": _selecionar(linha, "conta_destino", mapa),
                 "valor": _selecionar(linha, "valor", mapa),
-                "data": _selecionar(linha, "data", mapa),
+                "data": _selecionar(linha, "data", mapa)[:10],
                 "hora": _selecionar(linha, "hora", mapa),
                 "tipo_transacao": _selecionar(linha, "tipo_transacao", mapa),
             }
+            if "T" in tx["hora"]:
+                tx["hora"] = datetime.fromisoformat(tx["hora"]).strftime("%H:%M")
             if len(tx["id_transacao"]) > MAX_ID:
                 raise ValueError(f"ID de transação excede {MAX_ID} caracteres.")
             if tx["id_transacao"] in vistos:
