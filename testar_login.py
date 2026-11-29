@@ -113,8 +113,8 @@ c.post("/auth/sair", headers=H)
 adm = cliente()
 assert adm.post("/auth/entrar", headers=H, json={"documento": CPF_ADMIN, "senha": "Senha123"}).status_code == 200
 assert adm.get("/api/importacao/modelo").status_code == 200
-csv_importacao = ("id_transacao,conta_origem,conta_destino,valor,data,hora,tipo_transacao\\n"
-                  "I001,origem,destino,250.00,2026-11-02,10:30,PIX\\n").encode()
+csv_importacao = ("id_transacao,conta_origem,conta_destino,valor,data,hora,tipo_transacao\n"
+                  "I001,origem,destino,250.00,2026-11-02,10:30,PIX\n").encode()
 upload = adm.post("/api/importacao/previa", headers=H,
                   data={"arquivo": (io.BytesIO(csv_importacao), "transacoes.csv"), "mascarar": "true"},
                   content_type="multipart/form-data")

@@ -70,8 +70,8 @@ class TesteNucleo(unittest.TestCase):
             validar_regras({"pix_24h": {"acao": "ignorar"}})
 
     def test_importacao_csv_com_anonimizacao(self):
-        csv = ("id_transacao,conta_origem,conta_destino,valor,data,hora,tipo_transacao\\n"
-               "X1,conta-A,conta-B,100.00,2026-11-02,10:30,PIX\\n").encode()
+        csv = ("id_transacao,conta_origem,conta_destino,valor,data,hora,tipo_transacao\n"
+               "X1,conta-A,conta-B,100.00,2026-11-02,10:30,PIX\n").encode()
         previa = prever_importacao("transacoes.csv", csv, mascarar=True)
         self.assertTrue(previa["valido"])
         self.assertEqual(previa["resumo"]["contas"], 2)
