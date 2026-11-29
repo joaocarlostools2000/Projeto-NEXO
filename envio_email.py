@@ -103,3 +103,21 @@ if __name__ == "__main__":
     except ErroEmail as erro:
         print(erro)
         raise SystemExit(1) from erro
+
+
+def enviar_confirmacao(destino, nome, link, validade_horas=24):
+    """Envia o link de confirmação de endereço de e-mail."""
+    nome_html = html_lib.escape(nome)
+    link_html = html_lib.escape(link, quote=True)
+    texto = (f"Olá, {nome}.\n\nConfirme seu endereço de e-mail para ativar seu acesso ao NEXO.\n"
+             f"O link é válido por {validade_horas} horas e pode ser usado uma única vez:\n\n"
+             f"{link}\n\nSe você não solicitou o cadastro, ignore esta mensagem.")
+    html = f"""<div style="font-family:Arial,sans-serif;max-width:520px;color:#16202E">
+      <div style="background:#0B1F3A;color:#fff;padding:18px 22px;border-radius:10px 10px 0 0;font-size:20px;letter-spacing:.14em;font-weight:700">NEXO</div>
+      <div style="border:1px solid #E1E7EF;border-top:0;padding:22px;border-radius:0 0 10px 10px">
+        <p>Olá, <b>{nome_html}</b>.</p>
+        <p>Confirme seu endereço de e-mail para ativar seu acesso ao NEXO.</p>
+        <p style="text-align:center;margin:26px 0"><a href="{link_html}" style="background:#1B5FA8;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600">Confirmar e-mail</a></p>
+        <p style="font-size:13px;color:#4A5A6E">O link vale por {validade_horas} horas e só pode ser usado uma vez.</p>
+      </div></div>"""
+    enviar(destino, "NEXO — Confirme seu e-mail", texto, html)
