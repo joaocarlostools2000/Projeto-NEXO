@@ -225,6 +225,7 @@ def cadastrar(documento, nome, email, senha, confirmacao, cargo=CARGO_PADRAO,
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (doc, tipo, nome, email, generate_password_hash(senha), cargo,
                  agora().isoformat(), int(bool(email_confirmado)))
+            )
             uid = cursor.lastrowid
     except db.ErroIntegridade as erro:
         campo = "e-mail" if "email" in str(erro) else "CPF/CNPJ"
