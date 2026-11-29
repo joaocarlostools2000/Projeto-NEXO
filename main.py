@@ -17,6 +17,7 @@ import numpy as np
 
 PASTA = Path(__file__).resolve().parent
 DADOS = PASTA / "dados"
+PLANILHA_PADRAO = DADOS / "NEXO_Base_Transacoes.xlsx"
 SAIDA = PASTA / "saida" / "resultados_nexo.json"
 
 # PROPOSTA de teste do guia matemático, NÃO fórmula aprovada pela equipe.
@@ -57,13 +58,29 @@ def carregar_mysql():
     return validar_dados(contas, linhas)
 
 
-def carregar_dados():
-    """Etapa 1: leitura, validação e preservação de todas as transações.
+def carregar_excel(caminho=None):
+    """Carrega e valida a planilha XLSX padrão sem alterar o arquivo original."""
+    from nucleo.importacao import prever_importacao
 
-    Fonte: MySQL se configurado no config.ini (seção [mysql]), senão os CSVs.
-    """
+    arquivo = Path(caminho) if caminho else PLANILHA_PADRAO
+    if not arquivo.is_file():
+        raise FileNotFoundError(f"Planilha de dados não encontrada: {arquivo}")
+    previa = prever_importacao(arquivo.name, arquivo.read_bytes())
+    if not previa["valido"]:
+        erros = previa["erros_contas"] + previa["erros_transacoes"]
+        detalhes = "; ".join(f"linha {e['linha']}: {e['erro']}" for e in erros[:5])
+        raise ValueError(f"Planilha {arquivo.name} inválida. {detalhes}")
+    return validar_dados(previa["contas"], previa["transacoes"])
+
+
+def carregar_dados():
+    """Lê MySQL explicitamente configurado; no modo local prioriza XLSX e usa CSV como fallback."""
     import db
-    return carregar_mysql() if db.usando_mysql() else carregar_csv()
+    if db.usando_mysql():
+        return carregar_mysql()
+    if PLANILHA_PADRAO.is_file():
+        return carregar_excel()
+    return carregar_csv()
 
 
 # Motor matemático extraído para um módulo puro. A API pública antiga é mantida.
