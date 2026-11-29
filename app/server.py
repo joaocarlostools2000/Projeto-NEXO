@@ -2,7 +2,7 @@
 
 Executar: python app.py  →  abrir http://127.0.0.1:5000
 Usa as funções do main.py; os CSVs originais nunca são alterados.
-Transações simuladas ficam em memória até "Restaurar base original".
+Transações simuladas são persistidas separadamente por usuário; a base oficial não é alterada.
 Usuários, cargos e recuperação de senha: auth.py (SQLite) + envio_email.py (SMTP).
 """
 
