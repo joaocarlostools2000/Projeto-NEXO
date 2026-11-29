@@ -61,7 +61,6 @@ export async function criarGrafo(container, {estado, aoSelecionar, aoSobrevoar, 
         grau:c.degree, score:c.score, status:c.status, com:c.com,
         entrada:c.entrada, saida:c.saida, flow:c.flow, betw:c.betw, close:c.close,
         cor:corNo(c), forma:formaNo(c), tamanho:Math.max(22,Math.min(42,18+(c.degree||0)*1.4)),
-        simulada:simuladas.has(String(c.id)+">") // cor de aresta simulada é tratada abaixo
       },
       position:{x:posicaoInicial(c,d),y:posicaoInicialY(c,d)}
     }));
@@ -115,7 +114,7 @@ export async function criarGrafo(container, {estado, aoSelecionar, aoSobrevoar, 
       numIter:450,randomize:false,componentSpacing:95}).run();
   }
   cy.on("tap","node",evt=>aoSelecionar?.(evt.target.data("conta")));
-  cy.on("mouseover","node",evt=>aoSobrevoar?.(evt.target.data()));
+  cy.on("mouseover","node",evt=>aoSobrevoar?.(evt.target.data(),evt.originalEvent));
   cy.on("mouseout","node",()=>aoSobrevoar?.(null));
   cy.on("dragfree","node",guardarPosicoes);
   cy.on("layoutstop",guardarPosicoes);
@@ -132,6 +131,7 @@ export async function criarGrafo(container, {estado, aoSelecionar, aoSobrevoar, 
     ajustar:()=>cy.fit(undefined,45),
     aproximar:()=>cy.zoom({level:Math.min(cy.zoom()*1.2,3),renderedPosition:{x:cy.width()/2,y:cy.height()/2}}),
     afastar:()=>cy.zoom({level:Math.max(cy.zoom()/1.2,0.35),renderedPosition:{x:cy.width()/2,y:cy.height()/2}}),
+    focar:id=>{const no=cy.getElementById(String(id));if(no.length){cy.animate({center:{eles:no},zoom:Math.max(cy.zoom(),1.25)},{duration:350});no.select();}},
     destruir:()=>cy.destroy()
   };
 }
