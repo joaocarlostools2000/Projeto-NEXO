@@ -228,7 +228,7 @@ assert adm.delete(f"/api/convites/{id_pendente}", headers=H).status_code == 200
 assert adm.get("/api/convites").status_code == 200
 
 eventos = {e["evento"] for e in adm.get("/api/auditoria").get_json()["eventos"]}
-assert {"login", "login_falhou", "cadastro", "recuperacao_solicitada", "senha_redefinida",
+assert {"login", "login_falhou", "cadastro_pendente_confirmacao", "email_confirmado", "recuperacao_solicitada", "senha_redefinida",
         "usuario_alterado", "acesso_negado"} <= eventos
 
 # ---- senha nunca fica em texto puro no banco
