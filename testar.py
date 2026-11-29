@@ -54,6 +54,9 @@ H = {'X-Requested-With': 'NEXO'}
 assert cliente.post('/auth/entrar', headers=H, json={'documento': '52998224725', 'senha': 'Senha123'}).status_code == 200
 base = cliente.get('/api/resultados').get_json()
 assert base['dashboard']['total_transacoes'] == 160
+for formato in ("pdf", "xlsx", "csv", "docx", "pptx", "json"):
+    exportado = cliente.get(f"/api/relatorio?tipo=analise&formato={formato}")
+    assert exportado.status_code == 200 and len(exportado.data) > 100, formato
 risco = cliente.get('/api/risco').get_json()
 assert len(risco['contas']) == 40 and 'evidencias' in risco['contas'][0]
 parametros = cliente.get('/api/parametros-risco').get_json()
