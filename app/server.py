@@ -606,7 +606,7 @@ def api_importacao_confirmar():
             BASE_IMPORTADA = True
             FONTE_DADOS = f"Base importada ({nome}) · {db.descricao()}"
     except Exception as erro:
-        return erro_auth(f"Não foi possível substituir a base: {erro}", 500)
+        return erro_auth("Não foi possível substituir a base. Verifique a configuração do banco.", 500)
     return jsonify({"ok": True, "contas": len(contas), "transacoes": len(transacoes),
                     "fonte": FONTE_DADOS})
 
