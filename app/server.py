@@ -38,7 +38,13 @@ PASTA = Path(__file__).resolve().parents[1]
 
 
 def chave_secreta():
-    """Chave das sessões: gerada uma vez e guardada fora do código."""
+    """Usa segredo do ambiente ou persiste uma chave local fora do código."""
+    configuracao = carregar_configuracao(PASTA)
+    segredo = configuracao.get("NEXO_SECRET_KEY", "").strip()
+    if segredo:
+        if len(segredo) < 32:
+            raise RuntimeError("NEXO_SECRET_KEY precisa ter ao menos 32 caracteres.")
+        return segredo
     arquivo = PASTA / "dados" / ".chave_secreta"
     arquivo.parent.mkdir(parents=True, exist_ok=True)
     if not arquivo.exists():
