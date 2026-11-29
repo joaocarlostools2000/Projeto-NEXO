@@ -22,7 +22,8 @@ function erro(msg){ const e = el("erro"); e.textContent = msg || ""; e.hidden = 
 function ir(etapa){
   document.querySelectorAll(".etapa").forEach(f => f.hidden = f.id !== "etapa-" + etapa);
   erro("");
-  const foco = {documento:"docInput", senha:"senhaInput", cadastro:"cadNome", esqueci:"esqDoc", redefinir:"redSenha"}[etapa];
+  const foco = {documento:"docInput", senha:"senhaInput", cadastro:"cadNome", confirmacao:"confMensagem",
+                esqueci:"esqDoc", redefinir:"redSenha"}[etapa];
   setTimeout(() => el(foco)?.focus(), 30);
 }
 
@@ -77,6 +78,11 @@ enviando(el("etapa-documento"), async () => {
   const r = await post("/auth/verificar", {documento: el("docInput").value});
   estado.documento = digitos(el("docInput").value);
   if(r.cadastrado){
+    if(r.email_confirmado === false){
+      el("confMensagem").textContent = "Este cadastro ainda não foi confirmado. Reenvie o link para o e-mail cadastrado.";
+      ir("confirmacao");
+      return;
+    }
     el("senhaDoc").textContent = `${r.tipo} ${r.documento}`;
     el("senhaInput").value = "";
     ir("senha");
@@ -96,9 +102,15 @@ enviando(el("etapa-senha"), async () => {
 /* ---------- 3. cadastrar ---------- */
 regrasSenha(el("cadSenha"), el("cadRegras"));
 enviando(el("etapa-cadastro"), async () => {
-  await post("/auth/cadastrar", {documento: estado.documento, nome: el("cadNome").value, email: el("cadEmail").value,
-                                 senha: el("cadSenha").value, confirmacao: el("cadConf").value});
-  location.href = "/app";
+  const r = await post("/auth/cadastrar", {documento: estado.documento, nome: el("cadNome").value, email: el("cadEmail").value,
+                                           senha: el("cadSenha").value, confirmacao: el("cadConf").value});
+  el("confMensagem").textContent = `Cadastro criado. Enviamos um link de confirmação para ${r.email}. Confirme o endereço antes de entrar.`;
+  ir("confirmacao");
+});
+
+enviando(el("etapa-confirmacao"), async () => {
+  const r = await post("/auth/reenviar-confirmacao", {documento: estado.documento});
+  el("confMensagem").textContent = r.mensagem || "Se houver cadastro pendente, um novo link será enviado.";
 });
 
 /* ---------- 4. esqueci minha senha ---------- */
