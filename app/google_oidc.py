@@ -90,6 +90,8 @@ def validar_id_token(token, client_id, nonce):
         assinatura = _b64url(partes[2])
     except (ValueError, TypeError) as erro:
         raise GoogleOIDCError("Token de identidade malformado.") from erro
+    if not isinstance(cabecalho, dict) or not isinstance(claims, dict):
+        raise GoogleOIDCError("Estrutura do token de identidade inválida.")
     if cabecalho.get("alg") != "RS256" or not cabecalho.get("kid"):
         raise GoogleOIDCError("Algoritmo de assinatura do token não aceito.")
     jwks = _json_http("https://www.googleapis.com/oauth2/v3/certs")
@@ -114,8 +116,12 @@ def validar_id_token(token, client_id, nonce):
         raise GoogleOIDCError("Emissor do token não reconhecido.")
     if client_id not in audiencias:
         raise GoogleOIDCError("O token não foi emitido para esta aplicação.")
+    if len(audiencias) > 1 and claims.get("azp") != client_id:
+        raise GoogleOIDCError("Parte autorizada do token não corresponde à aplicação.")
     if not isinstance(claims.get("exp"), (int, float)) or claims["exp"] <= agora:
         raise GoogleOIDCError("O token de identidade expirou.")
+    if claims.get("nbf") is not None and claims["nbf"] > agora:
+        raise GoogleOIDCError("O token de identidade ainda não é válido.")
     if claims.get("iat", agora + 1) > agora + 60:
         raise GoogleOIDCError("Data de emissão do token inválida.")
     if claims.get("nonce") != nonce:
