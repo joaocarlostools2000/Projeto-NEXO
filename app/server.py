@@ -282,7 +282,11 @@ def aplicacao():
 def pagina_login():
     if usuario_atual() is not None:
         return redirect(url_for("aplicacao"))
-    return render_template("login.html")
+    try:
+        google_disponivel = bool(google_oidc.configuracao(PASTA))
+    except google_oidc.GoogleOIDCError:
+        google_disponivel = False
+    return render_template("login.html", google_disponivel=google_disponivel)
 
 
 @app.get("/redefinir")
