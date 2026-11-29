@@ -91,6 +91,19 @@ assert bloqueada.status_code == 400 and 'validacao_bancaria' in bloqueada.get_js
 assert cliente.get('/api/resultados').get_json()['dashboard']['total_transacoes'] == 161
 comparacao = cliente.get('/api/comparar?a=base&b=atual').get_json()
 assert comparacao['comparacao']['delta_transacoes'] == 1
+salvo = cliente.post('/api/cenarios', headers=H, json={'nome': 'Cenário de teste'})
+assert salvo.status_code == 201
+cenario_id = salvo.get_json()['id']
+assert cliente.get(f'/api/cenarios/{cenario_id}').get_json()['payload']['resultado']['dashboard']['total_transacoes'] == 161
+assert len(cliente.get('/api/cenarios').get_json()['cenarios']) == 1
+auth.cadastrar('11144477735', 'Outro Usuário', 'outro@nexo.test', 'Senha123', 'Senha123')
+outro = simulador.app.test_client()
+assert outro.post('/auth/entrar', headers=H, json={'documento': '11144477735', 'senha': 'Senha123'}).status_code == 200
+assert outro.get('/api/resultados').get_json()['dashboard']['total_transacoes'] == 160
+assert outro.get('/api/cenarios').get_json()['cenarios'] == []
+assert cliente.post(f'/api/cenarios/{cenario_id}/restaurar', headers=H).status_code == 200
+assert cliente.get('/api/resultados').get_json()['dashboard']['total_transacoes'] == 161
+assert cliente.delete(f'/api/cenarios/{cenario_id}', headers=H).status_code == 200
 assert cliente.post('/api/transacoes', headers=H, json={'de': 'C001', 'para': 'C001', 'valor': '5',
                                              'data': '2026-09-15', 'hora': '10:00'}).status_code == 400
 assert cliente.post('/api/transacoes', headers=H, json={'de': 'C001', 'para': 'X999', 'valor': '5',
