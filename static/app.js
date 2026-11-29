@@ -3,6 +3,7 @@
    ========================================================= */
 import {esc, fmtBRL, fmtNum, fmtData, paraData, classeStatus, pill,
         corStatus, CORES_COM, corCom} from "./js/core.js";
+import {criarApi} from "./js/api.js";
 
 const NEXO = (() => {
 "use strict";
@@ -28,16 +29,10 @@ const estado = {
   destaque: new Set(), ultimoImpacto: null
 };
 
-async function api(url, opcoes={}){
-  el("loading").classList.add("on");
-  try{
-    const r = await fetch(url, {headers:{"Content-Type":"application/json", "X-Requested-With":"NEXO"}, ...opcoes});
-    if(r.status === 401){ location.href = "/login"; throw new Error("Sessão expirada."); }
-    const corpo = await r.json().catch(()=>({}));
-    if(!r.ok) throw new Error(corpo.erro || `Erro ${r.status} no servidor`);
-    return corpo;
-  } finally { el("loading").classList.remove("on"); }
-}
+const api = criarApi({
+  carregando: ativo => el("loading").classList.toggle("on", ativo),
+  aoNaoAutorizado: () => { location.href = "/login"; }
+});
 
 /* ---- permissões do usuário logado (a API também verifica cada pedido) ---- */
 const pode = permissao => !!estado.usuario?.permissoes.includes(permissao);
