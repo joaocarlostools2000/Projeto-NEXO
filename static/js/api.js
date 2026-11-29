@@ -3,9 +3,10 @@ export function criarApi({carregando=()=>{}, aoNaoAutorizado=()=>{}}={}) {
   return async function api(url, opcoes={}) {
     carregando(true);
     try {
+      const {headers: cabecalhosExtras={}, ...opcoesFetch} = opcoes;
       const resposta = await fetch(url, {
-        headers: {"Content-Type":"application/json","X-Requested-With":"NEXO", ...(opcoes.headers||{})},
-        ...opcoes
+        ...opcoesFetch,
+        headers: {"Content-Type":"application/json","X-Requested-With":"NEXO", ...cabecalhosExtras}
       });
       if (resposta.status === 401) {
         aoNaoAutorizado();
