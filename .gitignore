@@ -1,0 +1,27 @@
+# Segredos e configuração local
+.env
+.env.*
+!.env.example
+config.ini
+config.exemplo.ini.local
+*.pem
+.chave_secreta
+**/.chave_secreta
+
+# Banco de dados e backups
+*.db
+*.sqlite
+*.sqlite3
+backups/
+**/backups/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+
+# Saídas geradas
+saida/*.json
