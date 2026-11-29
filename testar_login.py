@@ -77,10 +77,13 @@ assert c.get("/").status_code == 200
 assert c.get("/app").status_code == 302
 verificacao_pendente = c.post("/auth/verificar", headers=H, json={"documento": CNPJ}).get_json()
 assert verificacao_pendente["email_confirmado"] is False
+assert c.get("/confirmar").status_code == 200
+assert c.post("/auth/reenviar-confirmacao", headers=H, json={"documento": CNPJ}).status_code == 429
 assert c.post("/auth/entrar", headers=H, json={"documento": CNPJ, "senha": "Empresa2026"}).status_code == 401
 token_confirmacao = re.search(r"/confirmar\?token=([\w-]+)", enviados[-1][1]).group(1)
 confirmado = c.post("/auth/confirmar", headers=H, json={"token": token_confirmacao})
 assert confirmado.status_code == 200 and confirmado.get_json()["usuario"]["email_confirmado"] is True
+assert c.post("/auth/confirmar", headers=H, json={"token": token_confirmacao}).status_code == 400
 assert c.get("/app").status_code == 200
 dup = c.post("/auth/cadastrar", headers=H, json={"documento": CNPJ, "nome": "Outra", "email": "o@o.com",
                                                  "senha": "Senha123", "confirmacao": "Senha123"})
