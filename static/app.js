@@ -303,7 +303,11 @@ const rede = (() => {
       const {criarGrafo}=await import("./js/grafo.js");
       grafo=await criarGrafo(el("graph"),{
         estado,
-        aoSelecionar:id=>painel(id),
+        aoSelecionar:id=>{
+          const conta=estado.porId[id];
+          el("grafoInfo").textContent=conta ? "Conta "+id+" · Comunidade "+conta.com+" · "+conta.status : "Seleção indisponível";
+          painel(id);
+        },
         aoSobrevoar:(c,event)=>{
           const tip=el("tip");
           if(!c||!event){tip.style.opacity=0;return;}
@@ -324,7 +328,6 @@ const rede = (() => {
       el("corPor").onchange=e=>{corPor=e.target.value;grafo.configurar({corPor});legenda();};
       el("focoCom").onchange=e=>{focoCom=e.target.value;grafo.configurar({focoCom});};
       el("paleta").onchange=e=>{paleta=e.target.value;grafo.configurar({paleta});legenda();};
-      el("swLabels")?.addEventListener("click",e=>{mostrarRotulos=e.currentTarget.classList.contains("on");grafo.configurar({rotulos:mostrarRotulos});});
       el("buscaConta")?.addEventListener("keydown",e=>{
         if(e.key==="Enter"){const id=e.currentTarget.value.trim();if(estado.porId[id])grafo.focar(id);else ui.toast("Conta não encontrada na rede.",true);}
       });
