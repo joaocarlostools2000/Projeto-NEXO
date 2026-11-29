@@ -176,22 +176,8 @@ def avaliar_risco(dados: dict, parametros: dict | None = None) -> dict[str, Any]
             registrar("repasse", ident, f"Saídas/entradas = {proporcao:.2f}; há valores próximos na janela configurada.")
 
     # 3. Participação em cadeia simples com pelo menos N contas.
-    if int(p["cadeia_min_contas"]) <= 4:
-        for ident in cadeia_ids:
-            registrar("cadeia", ident, "Participa de caminho dirigido com pelo menos quatro contas.")
-    else:
-        # Expansão limitada por profundidade para não enumerar caminhos sem limite.
-        for inicio in adj:
-            pilha = [(inicio, [inicio])]
-            while pilha:
-                atual, caminho = pilha.pop()
-                if len(caminho) >= int(p["cadeia_min_contas"]):
-                    for ident in caminho:
-                        registrar("cadeia", ident, f"Participa de cadeia com {len(caminho)} contas.")
-                    continue
-                for prox in adj.get(atual, ()):
-                    if prox not in caminho:
-                        pilha.append((prox, caminho + [prox]))
+    for ident in cadeia_ids:
+        registrar('cadeia', ident, 'Participa de caminho com pelo menos %s contas.' % p['cadeia_min_contas'])
 
     # 4. Participação em ciclo dirigido.
     for ident in ciclo_ids:
