@@ -410,12 +410,27 @@ def api_restaurar():
 def api_comparar():
     cenario_a = request.args.get("a", "base")
     cenario_b = request.args.get("b", "atual")
-    if {cenario_a, cenario_b} - {"base", "atual"}:
-        return erro_auth("Nesta etapa, compare os cenários 'base' e 'atual'.", 400)
     base = main.calcular(BASE_CONTAS, BASE_TRANSACOES)
     atual = resultados(dias_param())
-    dados_a = base if cenario_a == "base" else atual
-    dados_b = base if cenario_b == "base" else atual
+
+    def resolver(ident):
+        if ident == "base":
+            return base
+        if ident == "atual":
+            return atual
+        try:
+            numero = int(ident)
+        except ValueError:
+            raise ValueError("Cenário de comparação inválido.")
+        salvo = repositorio.buscar_cenario(session["uid"], numero)
+        if salvo is None:
+            raise ValueError("Cenário salvo não encontrado para este usuário.")
+        return salvo["payload"]["resultado"]
+
+    try:
+        dados_a, dados_b = resolver(cenario_a), resolver(cenario_b)
+    except (ValueError, KeyError) as erro:
+        return erro_auth(erro, 400)
     comparacao = comparar(dados_a, dados_b)
     return jsonify({"comparacao": comparacao, "resumo": compacto(comparacao),
                     "cenarios": {"a": cenario_a, "b": cenario_b}})
