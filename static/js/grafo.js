@@ -61,12 +61,8 @@ export async function criarGrafo(container, {estado, aoSelecionar, aoSobrevoar, 
     if(corPor==="papel") return corPapel(n.titular);
     return corStatus(n.status);
   }
-  // Formas diferentes tornam comunidades distinguíveis mesmo sem depender apenas da cor.
-  const FORMAS_COMUNIDADE = ["ellipse","round-rectangle","diamond","triangle","hexagon","pentagon","star","octagon","tag","vee"];
-  function formaNo(n) {
-    const indice = Math.max(0, (Number(n.com) || 1) - 1) % FORMAS_COMUNIDADE.length;
-    return FORMAS_COMUNIDADE[indice];
-  }
+  // Todas as contas usam círculos; comunidade, risco e titular são distinguidos por cor e legenda.
+  function formaNo() { return "ellipse"; }
   function elementos() {
     const d=estado.dados;
     const simuladas=new Set(d.transacoes.filter(t=>t.simulada).map(t=>t.de+">"+t.para));
