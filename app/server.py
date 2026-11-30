@@ -550,6 +550,8 @@ def auth_solicitar_codigo_primeiro_administrador():
     destino = email_admin_inicial()
     if not destino:
         return erro_auth("Configure NEXO_ADMIN_EMAIL na Square Cloud para receber o código.", 503)
+    if str(eu.get("email", "")).casefold() != destino.casefold() or not eu.get("email_confirmado"):
+        return erro_auth("Entre com a conta cujo e-mail é o Gmail administrativo configurado e confirme esse endereço antes de ativar o administrador.", 403)
     agora_ts = int(datetime.now().timestamp())
     ultimo_envio = int(session.get("admin_bootstrap_enviado_em", 0) or 0)
     if agora_ts - ultimo_envio < 60:
@@ -898,8 +900,19 @@ def pagina_convite():
     return render_template("convite.html")
 
 
+def limite_tentativas_convite():
+    desde = (datetime.now() - timedelta(minutes=15)).isoformat()
+    with db.conectar() as c:
+        linha = c.execute("SELECT COUNT(*) AS total FROM auditoria WHERE evento = ? AND ip = ? AND data >= ?",
+                          ("convite_codigo_negado", request.remote_addr, desde)).fetchone()
+    total = linha["total"] if linha is not None else 0
+    return int(total or 0) >= 10
+
+
 @app.get("/auth/convite")
 def auth_consultar_convite():
+    if limite_tentativas_convite():
+        return erro_auth("Muitas tentativas. Aguarde 15 minutos e tente novamente.", 429)
     try:
         with db.conectar() as c:
             convite = _convite_valido(c, request.args.get("token"),
@@ -907,11 +920,15 @@ def auth_consultar_convite():
         return jsonify({"email": convite["email"], "cargo": convite["cargo"],
                         "cargo_nome": auth.CARGOS[convite["cargo"]], "expira_em": convite["expira_em"]})
     except (ValueError, KeyError) as erro:
+        if request.args.get("codigo"):
+            auth.registrar("convite_codigo_negado", None, "Código de convite inválido", request.remote_addr)
         return erro_auth(erro, 400)
 
 
 @app.post("/auth/convite/aceitar")
 def auth_aceitar_convite():
+    if limite_tentativas_convite():
+        return erro_auth("Muitas tentativas. Aguarde 15 minutos e tente novamente.", 429)
     d = corpo()
     try:
         with db.conectar() as c:
@@ -931,6 +948,8 @@ def auth_aceitar_convite():
         iniciar_sessao(usuario)
         return jsonify({"usuario": usuario}), 201
     except (ValueError, auth.ErroAuth) as erro:
+        if d.get("codigo"):
+            auth.registrar("convite_codigo_negado", None, "Código de convite inválido", request.remote_addr)
         return erro_auth(erro)
 
 
