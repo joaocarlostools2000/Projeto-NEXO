@@ -1,6 +1,6 @@
 /* Renderização da rede com Cytoscape.js 3.34.4.
    A dependência é carregada somente quando a tela de rede é aberta. */
-const FORMAS = ["ellipse","triangle","rectangle","round-rectangle","pentagon","hexagon","heptagon","octagon","star","tag","vee","rhomboid"];
+const FORMAS = ["ellipse"];
 const CORES = {
   padrao:["#1B5FA8","#D99311","#1E7A5A","#C2263C","#7B4FC4","#0E8A9A","#B5578A","#6B7D1E","#8A5A2B","#4A5A6E","#2F9E44","#E8590C"],
   daltonismo:["#0072B2","#E69F00","#009E73","#D55E00","#CC79A7","#56B4E9","#F0E442","#000000"]
@@ -50,7 +50,7 @@ export async function criarGrafo(container, {estado, aoSelecionar, aoSobrevoar, 
     if(corPor==="com") return CORES[paleta][(Math.max(1,n.com)-1)%CORES[paleta].length];
     return corStatus(n.status);
   }
-  function formaNo(n) { return FORMAS[(Math.max(1,n.com)-1)%FORMAS.length]; }
+  function formaNo(_n) { return "ellipse"; }
   function elementos() {
     const d=estado.dados;
     const simuladas=new Set(d.transacoes.filter(t=>t.simulada).map(t=>t.de+">"+t.para));
