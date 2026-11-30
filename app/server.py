@@ -990,6 +990,8 @@ def api_validar_transacao():
     }
     repetir = d.get("repetir") or {}
     try:
+        if not isinstance(repetir, dict):
+            raise ValueError("A configuração de repetição precisa ser um objeto.")
         vezes = int(repetir.get("vezes", 1))
         intervalo = int(repetir.get("a_cada_dias", 1))
         if not 1 <= vezes <= 50 or not 1 <= intervalo <= 365:
@@ -1028,6 +1030,8 @@ def api_nova_transacao():
         adicionadas = []
         try:
             repetir = d.get("repetir") or {}
+            if not isinstance(repetir, dict):
+                raise ValueError("A configuração de repetição precisa ser um objeto.")
             vezes = int(repetir.get("vezes", 1))
             intervalo = int(repetir.get("a_cada_dias", 1))
             if not 1 <= vezes <= 50 or not 1 <= intervalo <= 365:
