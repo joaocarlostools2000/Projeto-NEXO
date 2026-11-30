@@ -1,7 +1,22 @@
 /* NEXO — cenários salvos e comparação entre análises. */
-export function criarCenarios({el, api, esc, pode, ui, fmtHora, fmtBRL, carregar}) {
+export function criarCenarios({el, api, esc, pode, ui, fmtHora, fmtBRL, carregar, irPara}) {
   const $ = el;
-let cenarios=[];
+let cenarios=[], grafoA=null, grafoB=null;
+const estadoGrafoA={dados:null,porId:{}}, estadoGrafoB={dados:null,porId:{}};
+async function atualizarGrafo(containerId, atual, estadoGrafo, dados){
+  estadoGrafo.dados=dados;
+  estadoGrafo.porId=Object.fromEntries((dados.contas||[]).map(c=>[c.id,c]));
+  if(!atual){
+    const {criarGrafo}=await import("./grafo.js");
+    atual=await criarGrafo($(containerId),{estado:estadoGrafo,aoSelecionar:id=>{
+      if(typeof irPara==="function")irPara("conta",id);
+    }});
+  }
+  atual.cy.resize();
+  atual.atualizar();
+  requestAnimationFrame(()=>{atual.cy.resize();atual.ajustar();});
+  return atual;
+}
 function opcoesCenarios(){
   const base='<option value="base">Base original</option><option value="atual">Simulação atual</option>';
   const salvos=cenarios.map(c=>'<option value="'+c.id+'">'+esc(c.nome)+' (#'+c.id+')</option>').join("");
@@ -30,7 +45,11 @@ async function compararCenarios(){
     const r=await api("/api/comparar?a="+encodeURIComponent(a)+"&b="+encodeURIComponent(b));
     const x=r.comparacao,s=r.resumo;
     $("cmpResultado").innerHTML='<div class="grid g4"><div class="kpi"><h4>Contas comparadas</h4><div class="val">'+x.contas_comparadas+'</div></div><div class="kpi"><h4>Variação de transações</h4><div class="val">'+x.delta_transacoes+'</div></div><div class="kpi"><h4>Variação de volume</h4><div class="val">'+fmtBRL(x.delta_volume)+'</div></div><div class="kpi"><h4>Scores alterados</h4><div class="val">'+s.contas_com_score_alterado+'</div></div></div><p class="note mt">Comunidades correspondidas pela sobreposição de membros. Os números do Louvain não são identidades permanentes.</p>';
-    $("cmpTabela").innerHTML=x.mudancas_contas.map(c=>'<tr data-cmp-conta="'+esc(c.conta)+'"><td class="mono-id">'+esc(c.conta)+'</td><td>'+(c.score_a??"—")+'</td><td>'+(c.score_b??"—")+'</td><td>'+(c.delta_score??"—")+'</td><td>'+(c.ranking_a??"—")+'</td><td>'+(c.ranking_b??"—")+'</td><td>'+esc(c.status_a||"—")+'</td><td>'+esc(c.status_b||"—")+'</td></tr>').join("");
+    $("cmpTabela").innerHTML=x.mudancas_contas.map(c=>'<tr data-cmp-conta="'+esc(c.conta)+'" class="clickable"><td class="mono-id">'+esc(c.conta)+'</td><td>'+(c.score_a??"—")+'</td><td>'+(c.score_b??"—")+'</td><td>'+(c.delta_score??"—")+'</td><td>'+(c.ranking_a??"—")+'</td><td>'+(c.ranking_b??"—")+'</td><td>'+esc(c.status_a||"—")+'</td><td>'+esc(c.status_b||"—")+'</td></tr>').join("");
+    $("cmpGrafoA").innerHTML='<h4>Análise A · '+esc(a)+'</h4><div id="cmpGrafoACanvas" class="compare-graph" role="img" aria-label="Grafo da análise A"></div>';
+    $("cmpGrafoB").innerHTML='<h4>Análise B · '+esc(b)+'</h4><div id="cmpGrafoBCanvas" class="compare-graph" role="img" aria-label="Grafo da análise B"></div>';
+    grafoA=await atualizarGrafo("cmpGrafoACanvas",grafoA,estadoGrafoA,r.grafo_a);
+    grafoB=await atualizarGrafo("cmpGrafoBCanvas",grafoB,estadoGrafoB,r.grafo_b);
   }catch(e){ui.toast(esc(e.message),true);}
 }
 function init(){
@@ -43,6 +62,10 @@ function init(){
     const a=$("cmpA").value,b=$("cmpB").value;
     location.href="/api/relatorio?tipo=comparacao&formato="+encodeURIComponent(botao.dataset.formato)+
       "&a="+encodeURIComponent(a)+"&b="+encodeURIComponent(b);
+  });
+  $("cmpTabela").addEventListener("click",e=>{
+    const linha=e.target.closest("tr[data-cmp-conta]");
+    if(linha && typeof irPara==="function")irPara("conta",linha.dataset.cmpConta);
   });
   $("cenariosLista").addEventListener("click",async e=>{
     const ver=e.target.closest("[data-ver-cenario]");
