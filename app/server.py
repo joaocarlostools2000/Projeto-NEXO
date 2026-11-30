@@ -518,7 +518,11 @@ def auth_eu():
 
 def email_admin_inicial():
     configuracao = carregar_configuracao(PASTA)
-    return str(configuracao.get("NEXO_ADMIN_EMAIL", "")).strip().lower()
+    valor = str(configuracao.get("NEXO_ADMIN_EMAIL", "")).strip().lower()
+    try:
+        return auth.validar_email(valor) if valor else ""
+    except auth.ErroAuth:
+        return ""
 
 
 def hash_codigo_admin(codigo):
