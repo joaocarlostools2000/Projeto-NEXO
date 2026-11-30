@@ -533,8 +533,11 @@ def auth_estado_administracao():
                                     ("admin_bootstrap_concluido",)).fetchone() is not None
     administrador_ativo = auth.contar_administradores_ativos() > 0
     disponivel = not administrador_ativo and not bootstrap_usado
+    eu = usuario_atual()
+    destino = email_admin_inicial()
+    email_compativel = bool(eu and eu.get("email_confirmado") and eu.get("email", "").casefold() == destino.casefold())
     return jsonify({"administrador_ativo": administrador_ativo, "bootstrap_disponivel": disponivel,
-                    "email_configurado": bool(email_admin_inicial())})
+                    "email_configurado": bool(destino), "email_compativel": email_compativel})
 
 
 @app.post("/auth/solicitar-codigo-primeiro-administrador")
