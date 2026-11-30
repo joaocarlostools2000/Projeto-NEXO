@@ -93,6 +93,20 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
       if(b.dataset.tab==="grafo"&&grafo){grafo.cy.resize();grafo.ajustar();}
     });
     el("matSel").addEventListener("change",matrizes);
+    el("comunidadesGrid").addEventListener("click", async e=>{
+      const botao=e.target.closest("button[data-comunidade]");
+      if(!botao)return;
+      focoCom=String(botao.dataset.comunidade);
+      corPor="com";
+      el("focoCom").value=focoCom;
+      el("corPor").value="com";
+      await garantirGrafo();
+      grafo.configurar({corPor,focoCom,paleta,rotulos:mostrarRotulos});
+      legenda();
+      const aba=el("redeTabs").querySelector('button[data-tab="grafo"]');
+      aba.click();
+      grafo.ajustar();
+    });
     ligado=true;
   }
 
