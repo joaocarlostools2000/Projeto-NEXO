@@ -19,9 +19,10 @@ async function atualizarGrafo(containerId, atual, estadoGrafo, dados){
 }
 function opcoesCenarios(){
   const base='<option value="base">Base original</option><option value="atual">Simulação atual</option><option value="rascunho">Rascunho atual</option>';
-  const inicio=estado?.filtroInicio||"";
   const fim=estado?.filtroFim||estado?.dados?.simulacao?.data_referencia||"";
-  const recorte=inicio||estado?.filtroFim?'<option value="recorte:'+inicio+':'+fim+'">Recorte selecionado</option>':"";
+  const primeira=(estado?.dados?.transacoes||[]).map(t=>t.data).sort()[0]||fim;
+  const inicio=estado?.filtroInicio||primeira;
+  const recorte=estado?.filtroInicio||estado?.filtroFim?'<option value="recorte:'+inicio+':'+fim+'">Recorte selecionado</option>':"";
   const salvos=cenarios.map(c=>'<option value="cenario:'+c.id+'">'+esc(c.nome)+' (#'+c.id+')</option><option value="cenario:'+c.id+':base">Base de '+esc(c.nome)+'</option>').join("");
   $("cmpA").innerHTML=base+recorte+salvos;
   $("cmpB").innerHTML='<option value="atual">Simulação atual</option><option value="rascunho">Rascunho atual</option><option value="base">Base original</option>'+recorte+salvos;
