@@ -22,7 +22,7 @@ async function carregar(){
     $("riscoRegrasBody").innerHTML=Object.entries(r.pesos_regras).map(([nome,peso])=>'<tr><td>'+esc(nome)+'</td><td>'+peso+'</td><td>'+(contagens[nome]||0)+'</td></tr>').join("");
     $("riscoBody").innerHTML=r.contas.map(c=>{
       const ev=c.evidencias.map(e=>'<span class="linha-evidencia">'+esc(e.regra)+': '+esc(e.evidencia)+'</span>').join(" · ");
-      return '<tr data-abrir="'+esc(c.conta)+'" class="clickable"><td class="mono-id">'+esc(c.conta)+'</td><td>'+c.pontos+'</td><td>'+esc(c.nivel)+'</td><td>'+c.evidencias.length+'</td><td>'+esc(ev||"Nenhuma regra acionada")+'</td></tr>';
+      return '<tr data-abrir="'+esc(c.conta)+'" class="clickable"><td class="mono-id">'+esc(c.conta)+'</td><td>'+c.pontos+'</td><td>'+esc(c.nivel)+'</td><td>'+c.evidencias.length+'</td><td>'+(ev||"Nenhuma regra acionada")+'</td></tr>';
     }).join("")||'<tr><td colspan="5" class="empty">Nenhum indicador disponível.</td></tr>';
     const casosPorConta=Object.fromEntries((respostaCasos.casos||[]).map(c=>[c.conta_id,c]));
     const priorizadas=estado.dados.contas.filter(c=>c.status==="Em análise"||c.status==="Alta relevância").sort((a,b)=>b.score-a.score);
