@@ -119,7 +119,9 @@ assert outro.post('/auth/entrar', headers=H, json={'documento': '11144477735', '
 assert outro.get('/api/resultados').get_json()['dashboard']['total_transacoes'] == 160
 assert outro.get('/api/cenarios').get_json()['cenarios'] == []
 assert outro.get('/api/preferencias').status_code == 403
-assert outro.get('/api/casos').status_code == 403
+assert outro.get('/api/casos').status_code == 200
+assert outro.get('/api/risco').status_code == 200
+assert outro.post('/api/casos/C001', headers=H, json={'situacao':'em_verificacao','comentario':'Sem permissão para editar'}).status_code == 403
 assert cliente.post(f'/api/cenarios/{cenario_id}/restaurar', headers=H).status_code == 200
 assert cliente.get('/api/resultados').get_json()['dashboard']['total_transacoes'] == 161
 assert cliente.delete(f'/api/cenarios/{cenario_id}', headers=H).status_code == 200
