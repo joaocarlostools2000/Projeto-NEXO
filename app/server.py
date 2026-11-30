@@ -526,7 +526,7 @@ def auth_estado_administracao():
         ).fetchone() is not None
     administrador_ativo = auth.contar_administradores_ativos() > 0
     disponivel = not administrador_ativo and not bootstrap_usado
-    token = os.environ.get("NEXO_ADMIN_BOOTSTRAP_TOKEN", "").strip()
+    token = carregar_configuracao(PASTA).get("NEXO_ADMIN_BOOTSTRAP_TOKEN", "").strip()
     return jsonify({
         "administrador_ativo": administrador_ativo,
         "bootstrap_disponivel": disponivel,
@@ -537,7 +537,7 @@ def auth_estado_administracao():
 @app.post("/auth/ativar-primeiro-administrador")
 @exige("consultar")
 def auth_ativar_primeiro_administrador():
-    configurado = os.environ.get("NEXO_ADMIN_BOOTSTRAP_TOKEN", "").strip()
+    configurado = carregar_configuracao(PASTA).get("NEXO_ADMIN_BOOTSTRAP_TOKEN", "").strip()
     if len(configurado) < 32:
         return erro_auth("O código de ativação ainda não foi configurado no ambiente.", 503)
     recebido = str(corpo().get("token") or "")
