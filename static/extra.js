@@ -20,7 +20,7 @@ risco.init();
 const animacaoRede = criarAnimacaoRede();
 animacaoRede.init();
 
-const cenarios = criarCenarios({el:$, api, esc, pode:N.pode, ui:N.ui, fmtHora, fmtBRL:N.fmtBRL, carregar:N.carregar});
+const cenarios = criarCenarios({el:$, api, esc, pode:N.pode, ui:N.ui, fmtHora, fmtBRL:N.fmtBRL, carregar:N.carregar, irPara:N.irPara});
 cenarios.init();
 
 const importacao = criarImportacao({el:$, api, esc, pode:N.pode, ui:N.ui, fmtHora, fmtBRL:N.fmtBRL, carregar:N.carregar});
