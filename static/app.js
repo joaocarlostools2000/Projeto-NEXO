@@ -58,6 +58,9 @@ async function carregar(){
   classificarDados(estado);
   el("sysStatus").textContent = `Backend Python conectado · ${dados.simulacao.transacoes_simuladas} simulada(s)`;
   el("baseLabel").textContent = `referência ${fmtData(dados.simulacao.data_referencia)} · ${dados.dashboard.total_contas} contas`;
+  const bancos=[...new Set(Object.values(dados.bancario?.instituicoes||{}))].sort();
+  const atualizado=dados.simulacao.atualizado_em ? new Date(dados.simulacao.atualizado_em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}) : "horário indisponível";
+  el("simulationLabel").textContent = `Atualizado em ${atualizado} · Instituições fictícias: ${bancos.join(", ")||"não atribuídas"}`;
   renderTudo();
 }
 
