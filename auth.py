@@ -198,6 +198,12 @@ def buscar_por_id(uid):
     with conectar() as c:
         return c.execute("SELECT * FROM usuarios WHERE id = ?", (uid,)).fetchone()
 
+def buscar_por_email(email):
+    """Busca e-mail sem diferenciar maiúsculas/minúsculas."""
+    with conectar() as c:
+        return c.execute("SELECT * FROM usuarios WHERE LOWER(email) = LOWER(?)",
+                         (str(email or "").strip(),)).fetchone()
+
 
 def existe_cadastro(texto_documento):
     doc, tipo = validar_documento(texto_documento)
@@ -235,10 +241,16 @@ def cadastrar(documento, nome, email, senha, confirmacao, cargo=CARGO_PADRAO,
 
 
 def autenticar(documento, senha, ip=None):
-    doc, _ = validar_documento(documento)
-    linha = buscar_por_documento(doc)
+    identificador = str(documento or "").strip()
+    if "@" in identificador:
+        linha = buscar_por_email(identificador)
+        doc = linha["documento"] if linha else identificador.lower()
+    else:
+        doc, _ = validar_documento(identificador)
+        linha = buscar_por_documento(doc)
     if linha is None:
-        raise ErroAuth("CPF/CNPJ não cadastrado.")
+        raise ErroAuth("E-mail, CPF/CNPJ ou senha inválidos.")
+    doc = linha["documento"]
     if not linha["ativo"]:
         registrar("login_negado_inativo", doc, ip=ip)
         raise ErroAuth("Usuário desativado. Procure o administrador.")
