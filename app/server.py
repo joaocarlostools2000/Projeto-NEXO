@@ -532,16 +532,22 @@ def hash_codigo_admin(codigo):
 @app.get("/auth/estado-administracao")
 @exige("consultar")
 def auth_estado_administracao():
-    with db.conectar() as c:
-        bootstrap_usado = c.execute("SELECT id FROM auditoria WHERE evento = ? LIMIT 1",
-                                    ("admin_bootstrap_concluido",)).fetchone() is not None
-    administrador_ativo = auth.contar_administradores_ativos() > 0
-    disponivel = not administrador_ativo and not bootstrap_usado
     eu = usuario_atual()
     destino = email_admin_inicial()
-    email_compativel = bool(eu and eu.get("email_confirmado") and eu.get("email", "").casefold() == destino.casefold())
+    email_compativel = bool(eu and eu.get("email_confirmado")
+                            and eu.get("email", "").casefold() == destino.casefold())
+    cfg = carregar_configuracao(PASTA)
+    smtp_configurado = all(str(cfg.get(chave, "")).strip()
+                           for chave in ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD"))
+    administrador_ativo = auth.contar_administradores_ativos() > 0
+    # O e-mail proprietário pode reivindicar sua própria conta mesmo se outro
+    # administrador já existir. A autorização é confirmada por código enviado
+    # exclusivamente ao endereço definido pelo operador em NEXO_ADMIN_EMAIL.
+    disponivel = bool(eu and eu.get("cargo") != "administrador" and eu.get("ativo"))
     return jsonify({"administrador_ativo": administrador_ativo, "bootstrap_disponivel": disponivel,
-                    "email_configurado": bool(destino), "email_compativel": email_compativel})
+                    "email_configurado": bool(destino), "email_compativel": email_compativel,
+                    "smtp_configurado": smtp_configurado,
+                    "administrador_atual": bool(eu and eu.get("cargo") == "administrador")})
 
 
 @app.post("/auth/solicitar-codigo-primeiro-administrador")
@@ -550,11 +556,8 @@ def auth_solicitar_codigo_primeiro_administrador():
     eu = usuario_atual()
     if eu is None:
         return erro_auth("Faça login novamente.", 401)
-    with db.conectar() as c:
-        bootstrap_usado = c.execute("SELECT id FROM auditoria WHERE evento = ? LIMIT 1",
-                                    ("admin_bootstrap_concluido",)).fetchone() is not None
-    if bootstrap_usado or auth.contar_administradores_ativos() > 0:
-        return erro_auth("A ativação inicial já foi utilizada.", 409)
+    if eu.get("cargo") == "administrador" and eu.get("ativo"):
+        return erro_auth("Esta conta já possui acesso de administrador.", 409)
     destino = email_admin_inicial()
     if not destino:
         return erro_auth("Configure NEXO_ADMIN_EMAIL na Square Cloud para receber o código.", 503)
@@ -605,16 +608,17 @@ def auth_ativar_primeiro_administrador():
                 session.pop(chave, None)
         auth.registrar("admin_bootstrap_negado", eu["documento"], "Código inválido", request.remote_addr)
         return erro_auth("Código incorreto. Confira o e-mail e tente novamente.", 403)
+    destino = email_admin_inicial()
+    if (not destino or str(eu.get("email", "")).casefold() != destino.casefold()
+            or not eu.get("email_confirmado")):
+        return erro_auth("A conta não corresponde mais ao Gmail administrativo confirmado.", 403)
+    if eu.get("cargo") == "administrador" and eu.get("ativo"):
+        return erro_auth("Esta conta já possui acesso de administrador.", 409)
     with trava:
-        with db.conectar() as c:
-            bootstrap_usado = c.execute("SELECT id FROM auditoria WHERE evento = ? LIMIT 1",
-                                        ("admin_bootstrap_concluido",)).fetchone() is not None
-        if bootstrap_usado or auth.contar_administradores_ativos() > 0:
-            return erro_auth("A ativação inicial já foi utilizada ou já existe um administrador ativo.", 409)
         usuario = auth.alterar_usuario(eu["id"], cargo="administrador", ativo=True,
-                                       por="ativação inicial por código enviado ao e-mail do proprietário")
+                                       por="ativação do administrador proprietário por código de e-mail")
         auth.registrar("admin_bootstrap_concluido", usuario["documento"],
-                       "Primeiro administrador ativado por código de e-mail de uso único", request.remote_addr)
+                       "Conta do proprietário promovida a administrador após validação de código por e-mail", request.remote_addr)
     for chave in ("admin_bootstrap_hash", "admin_bootstrap_expira", "admin_bootstrap_uid", "admin_bootstrap_tentativas"):
         session.pop(chave, None)
     return jsonify({"usuario": usuario, "mensagem": "Perfil de administrador ativado."})
