@@ -104,7 +104,7 @@ const simulador = criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara
 /* ---------------------------------------------------------
    10. RELATÓRIOS E ARQUITETURA
    --------------------------------------------------------- */
-const relatorios = criarRelatorios({el, estado, fmtNum, fmtBRL, esc, pill, ui});
+const relatorios = criarRelatorios({el, estado, fmtNum, fmtBRL, esc, pill, ui, api});
 
 const arquitetura = criarArquitetura({el});
 
