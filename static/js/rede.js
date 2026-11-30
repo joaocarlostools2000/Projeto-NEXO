@@ -23,6 +23,7 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
     const unicos=l=>[...new Set(l)].join(", ")||"—";
     ui.drawer('Conta '+c.id, `
       <div style="margin-bottom:14px">${pill(c.status)} <span style="font-size:12px;color:var(--ink-3)">${esc(c.titular)}</span></div>
+      <p style="font-size:12.5px;color:var(--ink-2)">Instituição fictícia: <strong>${esc(estado.dados.bancario?.instituicoes?.[c.id]||"Não atribuída")}</strong><br>Data de abertura: <strong>${esc(c.data_abertura||"Não informada")}</strong></p>
       <div class="grid g2" style="gap:10px">
         ${[["Score",fmtNum(c.score,1)],["Ranking","#"+c.ranking],["Degree",c.degree],["Comunidade",c.com],["Betweenness",fmtNum(c.betw,3)],["Closeness",fmtNum(c.close,3)]]
           .map(([k,v])=>`<div class="kpi" style="padding:12px 14px;box-shadow:none"><h4>${k}</h4><div class="val" style="font-size:22px">${v}</div></div>`).join("")}
