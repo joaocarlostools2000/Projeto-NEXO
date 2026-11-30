@@ -59,7 +59,8 @@ export function criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara})
   async function enviar(e){
     e.preventDefault();
     const corpo = {de:el("simDe").value, para:el("simPara").value, valor:el("simValor").value,
-                   data:el("simData").value, hora:el("simHora").value, tipo:el("simTipo").value};
+                   data:el("simData").value, hora:el("simHora").value, tipo:el("simTipo").value,
+                   repetir:{vezes:Number(el("simVezes").value||1),a_cada_dias:Number(el("simIntervalo").value||1)}};
     if(corpo.de===corpo.para){ ui.toast("Origem e destino precisam ser contas diferentes.", true); return; }
     el("simEnviar").disabled = true;
     try{
@@ -68,7 +69,7 @@ export function criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara})
       estado.destaque = new Set([corpo.de, corpo.para]);
       await carregar();
       const mudaram = r.impacto.filter(i=>i.antes.status!==i.depois.status);
-      ui.toast(`Transação ${r.transacao.id_transacao} simulada · ${r.impacto.length} conta(s) com score alterado` +
+      ui.toast(`${r.quantidade||1} transação(ões) simulada(s) · ${r.impacto.length} conta(s) com score alterado` +
         (el("swAlerts").classList.contains("on") && mudaram.length
           ? `<br>⚠ Mudança de status: ${mudaram.map(i=>`${i.id} (${i.antes.status} → ${i.depois.status})`).join(", ")}` : ""));
     } catch(err){ ui.toast(esc(err.message), true); }
@@ -101,9 +102,37 @@ export function criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara})
     await carregar(); ui.toast("Base original restaurada (40 contas, 160 transações).");
   }
 
+  async function prever(){
+    const painel=el("simPrevia");
+    if(!painel || !el("simData").value || !el("simValor").value || !el("simDe").value || !el("simPara").value) return;
+    const repetir={vezes:Number(el("simVezes").value||1),a_cada_dias:Number(el("simIntervalo").value||1)};
+    if(repetir.vezes<1||repetir.vezes>50||repetir.a_cada_dias<1||repetir.a_cada_dias>365){
+      painel.className="note warn";painel.textContent="Informe de 1 a 50 transações e intervalo de 1 a 365 dias.";return;
+    }
+    painel.className="note";painel.textContent="Validando transação e regras bancárias…";
+    try{
+      const r=await api("/api/transacoes/validar",{method:"POST",body:JSON.stringify({
+        de:el("simDe").value,para:el("simPara").value,valor:el("simValor").value,
+        data:el("simData").value,hora:el("simHora").value,tipo:el("simTipo").value,repetir
+      })});
+      const itens=r.previsoes||[];
+      painel.className="note "+(r.valida?"":"warn");
+      painel.innerHTML="<strong>"+itens.length+" transação(ões) previstas.</strong><ul style='margin:6px 0 0;padding-left:20px'>"+
+        itens.map(p=>{
+          const t=p.transacao, v=p.validacao_bancaria;
+          const regras=v.regras_acionadas.map(x=>esc(x.regra)+" ("+esc(x.acao)+")").join(", ")||"Sem regra acionada";
+          return "<li>"+esc(t.data)+" — "+(v.valida?"Permitida":"Bloqueada")+" · "+regras+"</li>";
+        }).join("")+"</ul><small>"+esc(r.aviso||"")+"</small>";
+    }catch(err){painel.className="note warn";painel.textContent=err.message;}
+  }
+
   function init(){
     if(ligado) return; ligado = true;
     el("simForm").addEventListener("submit", enviar);
+    ["simDe","simPara","simValor","simData","simHora","simTipo","simVezes","simIntervalo"].forEach(id=>{
+      el(id).addEventListener("change",prever);
+      el(id).addEventListener("blur",prever);
+    });
     el("simAleatoria").addEventListener("click", aleatoria);
     el("simRestaurar").addEventListener("click", restaurar);
     el("simVerRede").addEventListener("click", ()=>irPara("rede"));
