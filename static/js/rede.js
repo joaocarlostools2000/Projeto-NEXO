@@ -98,7 +98,18 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
         el("swLabels").setAttribute("aria-pressed",String(mostrarRotulos));
         grafo.configurar({rotulos:mostrarRotulos});
       };
-      el("corPor").onchange=e=>{corPor=e.target.value;grafo.configurar({corPor});legenda();};
+      el("corPor").onchange=async e=>{
+        corPor=e.target.value;
+        if(corPor==="risco" && !estado.dados.risco){
+          try{
+            const params=new URLSearchParams({dias:String(estado.periodo)});
+            if(estado.filtroInicio)params.set("inicio",estado.filtroInicio);
+            if(estado.filtroFim)params.set("fim",estado.filtroFim);
+            estado.dados.risco=await api("/api/risco?"+params.toString());
+          }catch(erro){ui.toast("Não foi possível carregar os indicadores de risco: "+esc(erro.message),true);return;}
+        }
+        grafo.configurar({corPor});legenda();
+      };
       el("focoCom").onchange=e=>{focoCom=e.target.value;grafo.configurar({focoCom});};
       el("paleta").onchange=e=>{paleta=e.target.value;grafo.configurar({paleta});legenda();};
       el("buscaConta")?.addEventListener("keydown",e=>{
