@@ -1058,8 +1058,11 @@ def api_nova_transacao():
                 main.validar_dados(BASE_CONTAS, linhas)
                 validacao_bancaria = avaliar_transacao(nova, BASE_CONTAS, instituicoes, regras_bancarias)
                 if not validacao_bancaria["valida"]:
-                    raise ValueError("Transação bloqueada pelas regras bancárias simuladas: " +
-                                     "; ".join(r["motivo"] for r in validacao_bancaria["regras_acionadas"] if r["acao"] == "bloquear"))
+                    for ident in reversed(adicionadas):
+                        repositorio.remover_transacao_simulada(uid, ident)
+                    adicionadas.clear()
+                    return jsonify({"erro": "Transação bloqueada pelas regras bancárias simuladas.",
+                                    "validacao_bancaria": validacao_bancaria}), 400
                 repositorio.adicionar_transacao_simulada(uid, nova)
                 adicionadas.append(nova["id_transacao"])
                 transacoes_novas.append(nova)
