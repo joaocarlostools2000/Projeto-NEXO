@@ -52,6 +52,7 @@ async function compararCenarios(){
     $("cmpGrafoB").innerHTML='<h4>Análise B · '+esc(b)+'</h4><div id="cmpGrafoBCanvas" class="compare-graph" role="img" aria-label="Grafo da análise B"></div>';
     grafoA=await atualizarGrafo("cmpGrafoACanvas",grafoA,estadoGrafoA,r.grafo_a);
     grafoB=await atualizarGrafo("cmpGrafoBCanvas",grafoB,estadoGrafoB,r.grafo_b);
+    $("cmpGrafoA").cy=grafoA.cy;$("cmpGrafoB").cy=grafoB.cy;
   }catch(e){ui.toast(esc(e.message),true);}
 }
 function init(){
