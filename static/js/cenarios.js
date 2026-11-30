@@ -28,7 +28,7 @@ async function carregarCenarios(){
   try{
     cenarios=(await api("/api/cenarios")).cenarios;
     opcoesCenarios();
-    $("cenariosLista").innerHTML=cenarios.map(c=>'<div class="note" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0"><span><strong>'+esc(c.nome)+'</strong> · '+fmtHora(c.criado_em)+'</span><span class="filters"><button class="btn ghost sm" data-ver-cenario="'+c.id+'">Ver</button><button class="btn ghost sm" data-restaurar-cenario="'+c.id+'">Restaurar</button><button class="btn ghost sm" data-excluir-cenario="'+c.id+'">Excluir</button></span></div>').join("")||'<p class="empty">Nenhum cenário salvo ainda.</p>';
+    $("cenariosLista").innerHTML=cenarios.map(c=>'<div class="note cenario" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0"><span><strong>'+esc(c.nome)+'</strong> · '+fmtHora(c.criado_em)+'</span><span class="filters"><button class="btn ghost sm" data-ver-cenario="'+c.id+'">Ver</button><button class="btn ghost sm" data-restaurar-cenario="'+c.id+'">Restaurar</button><button class="btn ghost sm" data-excluir-cenario="'+c.id+'">Excluir</button></span></div>').join("")||'<p class="empty">Nenhum cenário salvo ainda.</p>';
   }catch(e){ui.toast(esc(e.message),true);}
 }
 async function salvarCenario(){
@@ -44,7 +44,8 @@ async function compararCenarios(){
     const a=$("cmpA").value,b=$("cmpB").value;
     const r=await api("/api/comparar?a="+encodeURIComponent(a)+"&b="+encodeURIComponent(b));
     const x=r.comparacao,s=r.resumo;
-    $("cmpResultado").innerHTML='<div class="grid g4"><div class="kpi"><h4>Contas comparadas</h4><div class="val">'+x.contas_comparadas+'</div></div><div class="kpi"><h4>Variação de transações</h4><div class="val">'+x.delta_transacoes+'</div></div><div class="kpi"><h4>Variação de volume</h4><div class="val">'+fmtBRL(x.delta_volume)+'</div></div><div class="kpi"><h4>Scores alterados</h4><div class="val">'+s.contas_com_score_alterado+'</div></div></div><p class="note mt">Comunidades correspondidas pela sobreposição de membros. Os números do Louvain não são identidades permanentes.</p>';
+    const maior=[...x.mudancas_contas].filter(c=>c.delta_score!==null).sort((a,b)=>Math.abs(b.delta_score)-Math.abs(a.delta_score))[0];
+    $("cmpResultado").innerHTML='<div class="grid g4"><div class="kpi"><h4>Contas comparadas</h4><div class="val">'+x.contas_comparadas+'</div></div><div class="kpi"><h4>Variação de transações</h4><div class="val">'+x.delta_transacoes+'</div></div><div class="kpi"><h4>Variação de volume</h4><div class="val">'+fmtBRL(x.delta_volume)+'</div></div><div class="kpi"><h4>Scores alterados</h4><div class="val">'+s.contas_com_score_alterado+'</div></div></div>'+(maior?'<dl class="kv mt"><dt>Maior variação de score</dt><dd><a href="#" data-conta="'+esc(maior.conta)+'">'+esc(maior.conta)+'</a> · '+maior.delta_score+'</dd></dl>':'')+'<p class="note mt">Comunidades correspondidas pela sobreposição de membros. Os números do Louvain não são identidades permanentes.</p>';
     $("cmpTabela").innerHTML=x.mudancas_contas.map(c=>'<tr data-cmp-conta="'+esc(c.conta)+'" class="clickable"><td class="mono-id">'+esc(c.conta)+'</td><td>'+(c.score_a??"—")+'</td><td>'+(c.score_b??"—")+'</td><td>'+(c.delta_score??"—")+'</td><td>'+(c.ranking_a??"—")+'</td><td>'+(c.ranking_b??"—")+'</td><td>'+esc(c.status_a||"—")+'</td><td>'+esc(c.status_b||"—")+'</td></tr>').join("");
     grafoA?.destruir();grafoB?.destruir();grafoA=null;grafoB=null;
     $("cmpGrafoA").innerHTML='<h4>Análise A · '+esc(a)+'</h4><div id="cmpGrafoACanvas" class="compare-graph" role="img" aria-label="Grafo da análise A"></div>';
