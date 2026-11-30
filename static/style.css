@@ -280,3 +280,6 @@ body.sem-simular [data-simular], body.sem-exportar a[href^="/api/exportar"]{disp
 .compare-graph{width:100%;height:320px;min-height:260px;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden}
 
 .filter-panel{margin:12px 22px 0;position:relative;z-index:8}.filter-panel[hidden]{display:none}.filter-panel .card-body{padding:16px}
+
+/* Estados de pré-validação, importação e ações didáticas */
+.previa-datas{margin-top:6px}.previa-regras li{margin:4px 0}.previa-regras li.bloqueio{color:var(--red);font-weight:700}.imp-ok{color:var(--green);font-weight:700}.pattern-actions{margin:10px 0 0;padding-left:18px}.pattern-actions li{margin:0}
