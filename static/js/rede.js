@@ -185,7 +185,7 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
           ${mini(tipo)}
           <div style="font-size:12px;color:var(--ink-2);margin-top:10px;line-height:1.9">${casos.slice(0,4).map(texto).join("<br>") || "Nenhum caso no período."}
           ${casos.length>4?`<br><span style="color:var(--ink-3)">+ ${casos.length-4} outros</span>`:""}
-          ${tipo==="Cadeia de repasse"?'<div class="mt"><button class="btn ghost sm" type="button" data-animar="repasse">Ver animação da cadeia</button></div>':""}</div>
+          ${tipo==="Cadeia de repasse"?'<ul class="pattern-actions"><li><button class="btn ghost sm" type="button" data-animar="repasse">Ver animação da cadeia</button></li></ul>':""}</div>
           <div class="chip-row" style="margin-top:10px"><span class="chip">Critério: ${esc(casos[0]?.criterio || "—")}</span></div></div>`;
       }).join("");
   }
