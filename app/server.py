@@ -1165,6 +1165,8 @@ def api_caso(conta):
         detalhe = next((c for c in dados["contas"] if c["id"] == conta), None)
         return jsonify({"conta": detalhe, "caso": repositorio.obter_caso(conta),
                         "historico": repositorio.historico_caso(conta)})
+    if not auth.tem_permissao(usuario_atual(), "gerenciar_casos"):
+        return erro_auth("Seu cargo pode consultar os casos, mas não alterar seu andamento.", 403)
     d = corpo()
     situacao = str(d.get("situacao", "")).strip()
     comentario = str(d.get("comentario", "")).strip()
