@@ -516,49 +516,97 @@ def auth_eu():
                     "permissoes": {p: sorted(c) for p, c in auth.PERMISSOES.items()}})
 
 
+def email_admin_inicial():
+    configuracao = carregar_configuracao(PASTA)
+    return str(configuracao.get("NEXO_ADMIN_EMAIL", "")).strip().lower()
+
+
+def hash_codigo_admin(codigo):
+    return hashlib.sha256((app.config["SECRET_KEY"] + str(codigo or "")).encode("utf-8")).hexdigest()
+
+
 @app.get("/auth/estado-administracao")
 @exige("consultar")
 def auth_estado_administracao():
     with db.conectar() as c:
-        bootstrap_usado = c.execute(
-            "SELECT id FROM auditoria WHERE evento = ? LIMIT 1",
-            ("admin_bootstrap_concluido",)
-        ).fetchone() is not None
-    administrador_ativo = auth.contar_administradores_ativos() > 0
-    disponivel = not administrador_ativo and not bootstrap_usado
-    token = os.environ.get("NEXO_ADMIN_BOOTSTRAP_TOKEN", "").strip()
-    return jsonify({
-        "administrador_ativo": administrador_ativo,
-        "bootstrap_disponivel": disponivel,
-        "token_configurado": len(token) >= 32,
-    })
+        bootstrap_usado = c.execute("SELECT id FROM auditoria WHERE evento = ? LIMIT 1",
+                                    ("admin_bootstrap_concluido",)).fetchone() is not None
+    disponivel = not (auth.contar_administradores_ativos() > 0 or bootstrap_usado)
+    return jsonify({"administrador_ativo": not disponivel, "bootstrap_disponivel": disponivel,
+                    "email_configurado": bool(email_admin_inicial())})
+
+
+@app.post("/auth/solicitar-codigo-primeiro-administrador")
+@exige("consultar")
+def auth_solicitar_codigo_primeiro_administrador():
+    eu = usuario_atual()
+    if eu is None:
+        return erro_auth("Faça login novamente.", 401)
+    with db.conectar() as c:
+        bootstrap_usado = c.execute("SELECT id FROM auditoria WHERE evento = ? LIMIT 1",
+                                    ("admin_bootstrap_concluido",)).fetchone() is not None
+    if bootstrap_usado or auth.contar_administradores_ativos() > 0:
+        return erro_auth("A ativação inicial já foi utilizada.", 409)
+    destino = email_admin_inicial()
+    if not destino:
+        return erro_auth("Configure NEXO_ADMIN_EMAIL na Square Cloud para receber o código.", 503)
+    agora_ts = int(datetime.now().timestamp())
+    ultimo_envio = int(session.get("admin_bootstrap_enviado_em", 0) or 0)
+    if agora_ts - ultimo_envio < 60:
+        return erro_auth("Aguarde 1 minuto antes de solicitar outro código.", 429)
+    codigo = f"{secrets.randbelow(100000000):08d}"
+    session["admin_bootstrap_hash"] = hash_codigo_admin(codigo)
+    session["admin_bootstrap_expira"] = agora_ts + 600
+    session["admin_bootstrap_uid"] = eu["id"]
+    session["admin_bootstrap_enviado_em"] = agora_ts
+    session["admin_bootstrap_tentativas"] = 0
+    try:
+        envio_email.enviar_codigo_admin(destino, eu["nome"], codigo, 10)
+    except envio_email.ErroEmail:
+        for chave in ("admin_bootstrap_hash", "admin_bootstrap_expira", "admin_bootstrap_uid"):
+            session.pop(chave, None)
+        auth.registrar("admin_bootstrap_email_falhou", eu["documento"], destino, request.remote_addr)
+        return erro_auth("Não foi possível enviar o código. Confira a configuração SMTP do Gmail.", 503)
+    auth.registrar("admin_bootstrap_codigo_enviado", eu["documento"],
+                   "Código enviado ao e-mail administrativo configurado", request.remote_addr)
+    nome, dominio = destino.split("@", 1)
+    return jsonify({"ok": True, "email": nome[:1] + "***@" + dominio, "validade_minutos": 10})
 
 
 @app.post("/auth/ativar-primeiro-administrador")
 @exige("consultar")
 def auth_ativar_primeiro_administrador():
-    configurado = os.environ.get("NEXO_ADMIN_BOOTSTRAP_TOKEN", "").strip()
-    if len(configurado) < 32:
-        return erro_auth("O código de ativação ainda não foi configurado no ambiente.", 503)
-    recebido = str(corpo().get("token") or "")
-    if not secrets.compare_digest(configurado, recebido):
-        auth.registrar("admin_bootstrap_negado", None, "Código de ativação inválido", request.remote_addr)
-        return erro_auth("Código de ativação inválido.", 403)
     eu = usuario_atual()
     if eu is None:
         return erro_auth("Faça login novamente.", 401)
+    codigo = str(corpo().get("codigo") or "").strip()
+    if len(codigo) != 8 or not codigo.isdigit():
+        return erro_auth("Informe o código de 8 dígitos enviado ao Gmail.", 400)
+    if session.get("admin_bootstrap_uid") != eu["id"]:
+        return erro_auth("Solicite um novo código de ativação.", 403)
+    if int(session.get("admin_bootstrap_expira", 0) or 0) < int(datetime.now().timestamp()):
+        return erro_auth("O código expirou. Solicite outro.", 410)
+    esperado = str(session.get("admin_bootstrap_hash") or "")
+    if not esperado or not secrets.compare_digest(esperado, hash_codigo_admin(codigo)):
+        tentativas = int(session.get("admin_bootstrap_tentativas", 0) or 0) + 1
+        session["admin_bootstrap_tentativas"] = tentativas
+        if tentativas >= 5:
+            for chave in ("admin_bootstrap_hash", "admin_bootstrap_expira", "admin_bootstrap_uid", "admin_bootstrap_tentativas"):
+                session.pop(chave, None)
+        auth.registrar("admin_bootstrap_negado", eu["documento"], "Código inválido", request.remote_addr)
+        return erro_auth("Código incorreto. Confira o e-mail e tente novamente.", 403)
     with trava:
         with db.conectar() as c:
-            bootstrap_usado = c.execute(
-                "SELECT id FROM auditoria WHERE evento = ? LIMIT 1",
-                ("admin_bootstrap_concluido",)
-            ).fetchone() is not None
+            bootstrap_usado = c.execute("SELECT id FROM auditoria WHERE evento = ? LIMIT 1",
+                                        ("admin_bootstrap_concluido",)).fetchone() is not None
         if bootstrap_usado or auth.contar_administradores_ativos() > 0:
             return erro_auth("A ativação inicial já foi utilizada ou já existe um administrador ativo.", 409)
         usuario = auth.alterar_usuario(eu["id"], cargo="administrador", ativo=True,
-                                       por="ativação inicial protegida")
+                                       por="ativação inicial por código enviado ao e-mail do proprietário")
         auth.registrar("admin_bootstrap_concluido", usuario["documento"],
-                       "Primeiro administrador ativado por código de uso único", request.remote_addr)
+                       "Primeiro administrador ativado por código de e-mail de uso único", request.remote_addr)
+    for chave in ("admin_bootstrap_hash", "admin_bootstrap_expira", "admin_bootstrap_uid", "admin_bootstrap_tentativas"):
+        session.pop(chave, None)
     return jsonify({"usuario": usuario, "mensagem": "Perfil de administrador ativado."})
 
 
@@ -759,10 +807,19 @@ def api_baixar_backup(nome):
 
 # ---------------------------------------------------------------- convites de acesso
 
-def _convite_valido(c, token):
-    token_hash = hashlib.sha256(str(token or "").encode("utf-8")).hexdigest()
-    convite = c.execute("SELECT * FROM convites WHERE token_hash = ? AND usado_em IS NULL",
-                        (token_hash,)).fetchone()
+def _convite_valido(c, token=None, email=None, codigo=None):
+    if token:
+        token_hash = hashlib.sha256(str(token).encode("utf-8")).hexdigest()
+        convite = c.execute("SELECT * FROM convites WHERE token_hash = ? AND usado_em IS NULL",
+                            (token_hash,)).fetchone()
+    else:
+        email_validado = auth.validar_email(email)
+        codigo = str(codigo or "").strip()
+        if len(codigo) != 8 or not codigo.isdigit():
+            raise ValueError("Informe o código de 8 dígitos enviado por e-mail.")
+        token_hash = hashlib.sha256((app.config["SECRET_KEY"] + codigo).encode("utf-8")).hexdigest()
+        convite = c.execute("SELECT * FROM convites WHERE token_hash = ? AND email = ? AND usado_em IS NULL",
+                            (token_hash, email_validado)).fetchone()
     if convite is None:
         raise ValueError("Convite inválido, expirado ou já utilizado.")
     try:
@@ -792,10 +849,10 @@ def api_criar_convite():
         cargo = str(d.get("cargo", "visualizador")).strip().lower()
         if cargo not in auth.CARGOS:
             raise ValueError("Cargo inválido para o convite.")
-        token = secrets.token_urlsafe(32)
+        codigo = f"{secrets.randbelow(100000000):08d}"
         agora = datetime.now().replace(microsecond=0)
         expira = agora + timedelta(days=7)
-        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        token_hash = hashlib.sha256((app.config["SECRET_KEY"] + codigo).encode("utf-8")).hexdigest()
         usuario = usuario_atual()
         with db.conectar() as c:
             if c.execute("SELECT id FROM usuarios WHERE email = ? AND ativo = 1", (email,)).fetchone():
@@ -806,11 +863,12 @@ def api_criar_convite():
             c.execute("INSERT INTO convites (email, cargo, token_hash, expira_em, criado_por, criado_em) "
                       "VALUES (?, ?, ?, ?, ?, ?)",
                       (email, cargo, token_hash, expira.isoformat(), usuario["email"], agora.isoformat()))
-        link = f"{url_base()}/convite?token={token}"
+        link = f"{url_base()}/convite"
         texto = (f"Você foi convidado para acessar o NEXO — Ponto de Conexão.\n"
                  f"E-mail: {email}\nCargo inicial: {auth.CARGOS[cargo]}\n"
-                 f"Este convite expira em 7 dias e só pode ser utilizado uma vez.\n\n"
-                 f"Conclua seu cadastro: {link}\n")
+                 f"Seu código de acesso é: {codigo}\n"
+                 f"Este código expira em 7 dias e só pode ser utilizado uma vez.\n\n"
+                 f"Acesse {link}, informe seu e-mail e o código recebido para concluir o cadastro.\n")
         try:
             envio_email.enviar(email, "NEXO — Convite de acesso", texto)
         except envio_email.ErroEmail:
@@ -844,7 +902,8 @@ def pagina_convite():
 def auth_consultar_convite():
     try:
         with db.conectar() as c:
-            convite = _convite_valido(c, request.args.get("token"))
+            convite = _convite_valido(c, request.args.get("token"),
+                                      request.args.get("email"), request.args.get("codigo"))
         return jsonify({"email": convite["email"], "cargo": convite["cargo"],
                         "cargo_nome": auth.CARGOS[convite["cargo"]], "expira_em": convite["expira_em"]})
     except (ValueError, KeyError) as erro:
@@ -856,7 +915,7 @@ def auth_aceitar_convite():
     d = corpo()
     try:
         with db.conectar() as c:
-            convite = _convite_valido(c, d.get("token"))
+            convite = _convite_valido(c, d.get("token"), d.get("email"), d.get("codigo"))
             email, cargo, convite_id = convite["email"], convite["cargo"], convite["id"]
         if str(d.get("email", "")).strip().casefold() != email.casefold():
             raise ValueError("O e-mail informado não corresponde ao convite.")
