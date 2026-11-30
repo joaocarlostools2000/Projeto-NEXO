@@ -299,7 +299,8 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
     grafo.ajustar();
   }
   function rotulos(v){mostrarRotulos=!!v;if(grafo)grafo.configurar({rotulos:mostrarRotulos});}
-  return {atualizar,abrir,redesenhar,rotulos};
+  function limparFoco(){focoCom="";if(el("focoCom"))el("focoCom").value="";if(grafo)grafo.configurar({focoCom:""});}
+  return {atualizar,abrir,redesenhar,rotulos,limparFoco};
 
 
 }
