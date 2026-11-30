@@ -280,6 +280,9 @@
                 <div class="field"><label for="simData">Data</label><input type="date" id="simData" required></div>
                 <div class="field"><label for="simHora">Hora</label><input type="time" id="simHora" required value="12:00"></div>
                 <div class="field"><label for="simTipo">Tipo</label><select id="simTipo"></select></div>
+                <div class="field"><label for="simVezes">Quantidade de transações</label><input type="number" id="simVezes" min="1" max="50" step="1" value="1" required></div>
+                <div class="field"><label for="simIntervalo">Intervalo entre transações (dias)</label><input type="number" id="simIntervalo" min="1" max="365" step="1" value="1" required></div>
+                <div class="field" style="grid-column:1/-1"><div id="simPrevia" class="note">Preencha os dados para validar as regras bancárias e as datas antes de simular.</div></div>
                 <div class="field" style="grid-column:1/-1;flex-direction:row;gap:10px;flex-wrap:wrap">
                   <button class="btn" type="submit" id="simEnviar">Simular transação</button>
                   <button class="btn ghost" type="button" id="simAleatoria">Preencher aleatória</button>
