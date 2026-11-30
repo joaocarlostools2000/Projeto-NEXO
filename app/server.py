@@ -436,7 +436,7 @@ def auth_esqueci():
     try:
         linha, token = auth.criar_token_recuperacao(corpo().get("documento"))
         if linha is None:
-            return erro_auth("CPF/CNPJ não cadastrado ou usuário desativado.", 404)
+            return erro_auth("E-mail ou CPF/CNPJ não cadastrado, ou usuário desativado.", 404)
         link = f"{url_base()}/redefinir?token={token}"
         envio_email.enviar_recuperacao(linha["email"], linha["nome"], link, auth.VALIDADE_TOKEN_MINUTOS)
     except auth.ErroAuth as erro:
