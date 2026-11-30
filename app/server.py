@@ -531,8 +531,9 @@ def auth_estado_administracao():
     with db.conectar() as c:
         bootstrap_usado = c.execute("SELECT id FROM auditoria WHERE evento = ? LIMIT 1",
                                     ("admin_bootstrap_concluido",)).fetchone() is not None
-    disponivel = not (auth.contar_administradores_ativos() > 0 or bootstrap_usado)
-    return jsonify({"administrador_ativo": not disponivel, "bootstrap_disponivel": disponivel,
+    administrador_ativo = auth.contar_administradores_ativos() > 0
+    disponivel = not administrador_ativo and not bootstrap_usado
+    return jsonify({"administrador_ativo": administrador_ativo, "bootstrap_disponivel": disponivel,
                     "email_configurado": bool(email_admin_inicial())})
 
 
