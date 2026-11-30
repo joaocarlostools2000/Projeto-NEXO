@@ -44,6 +44,7 @@
 </main>
 <script>
 (() => {
+  const tokenAntigo = new URLSearchParams(location.search).get("token") || "";
   const formValidar = document.getElementById("formValidarConvite");
   const form = document.getElementById("formConvite");
   const estado = document.getElementById("estadoConvite");
@@ -68,10 +69,12 @@
     try{
       const email=document.getElementById("email").value.trim();
       const codigo=document.getElementById("codigo").value.trim();
-      const r=await fetch("/auth/convite?email="+encodeURIComponent(email)+"&codigo="+encodeURIComponent(codigo));
+      const consulta=tokenAntigo ? "/auth/convite?token="+encodeURIComponent(tokenAntigo)
+        : "/auth/convite?email="+encodeURIComponent(email)+"&codigo="+encodeURIComponent(codigo);
+      const r=await fetch(consulta);
       const d=await r.json();
       if(!r.ok) throw new Error(d.erro || "Código inválido ou expirado.");
-      convite={email:d.email,codigo};
+      convite={email:d.email,codigo,token:tokenAntigo};
       estado.textContent="Convite confirmado para o cargo "+d.cargo_nome+". Complete seu cadastro.";
       formValidar.hidden=true;
       form.hidden=false;
@@ -86,7 +89,7 @@
       const r = await fetch("/auth/convite/aceitar", {
         method:"POST",
         headers:{"Content-Type":"application/json","X-Requested-With":"NEXO"},
-        body:JSON.stringify({email:convite.email,codigo:convite.codigo,
+        body:JSON.stringify({email:convite.email,codigo:convite.codigo,token:convite.token,
           documento:document.getElementById("documento").value,nome:document.getElementById("nome").value,
           senha:document.getElementById("senha").value,confirmacao:document.getElementById("confirmacao").value})
       });
