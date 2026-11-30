@@ -200,6 +200,7 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
 
   async function abrirGrafoComunidade(){
     if(!comunidadeAtual)return;
+    grafoComunidade?.destruir();grafoComunidade=null;
     const grupo=estado.dados.comunidades.find(c=>String(c.id)===comunidadeAtual);
     if(!grupo)return;
     const ids=new Set(grupo.contas);
