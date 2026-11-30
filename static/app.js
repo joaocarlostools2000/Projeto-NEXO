@@ -203,6 +203,7 @@ async function init(){
       estado.periodo=Number(atalho.dataset.atalho);estado.filtroInicio=estado.filtroFim="";
       el("periodSelect").value=String(estado.periodo);el("periodStart").value=el("periodEnd").value="";
       el("fIni").value=el("fFim").value="";atualizarRotuloPeriodo();atualizarResumoFiltros();
+      el("formFiltros").requestSubmit();
     }
     const inicio=e.target.closest("[data-ini]");
     if(inicio){
@@ -241,8 +242,9 @@ async function init(){
   });
   ["periodStart","periodEnd"].forEach(id=>el(id).addEventListener("change",async()=>{
     estado.filtroInicio=el("periodStart").value; estado.filtroFim=el("periodEnd").value;
+    el("fIni").value=estado.filtroInicio;el("fFim").value=estado.filtroFim;
     if(estado.filtroInicio&&estado.filtroFim&&estado.filtroInicio>estado.filtroFim){ui.toast("A data inicial não pode ser posterior à data final.",true);return;}
-    estado.periodo=0;el("periodSelect").value="0";atualizarRotuloPeriodo();
+    estado.periodo=0;el("periodSelect").value="0";atualizarRotuloPeriodo();atualizarResumoFiltros();
     try{await carregar();}catch(err){ui.toast(esc(err.message),true);}
   }));
 
