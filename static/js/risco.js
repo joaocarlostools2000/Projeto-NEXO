@@ -4,7 +4,10 @@ export function criarRisco({el, api, esc, pode, ui, estado, irPara}) {
 async function carregar(){
   if(!pode("investigar")) return;
   try{
-    const r=await api("/api/risco?dias="+estado.periodo);
+    const params=new URLSearchParams({dias:String(estado.periodo)});
+    if(estado.filtroInicio)params.set("inicio",estado.filtroInicio);
+    if(estado.filtroFim)params.set("fim",estado.filtroFim);
+    const r=await api("/api/risco?"+params.toString());
     $("riscoAviso").textContent=r.aviso;
     const contagens={};
     r.contas.forEach(c=>c.evidencias.forEach(e=>contagens[e.regra]=(contagens[e.regra]||0)+1));
