@@ -71,15 +71,19 @@
         <div class="period" id="simulationLabel" aria-live="polite">Ambiente acadêmico · instituições fictícias</div>
       </div>
       <div class="spacer"></div>
-      <div class="field">
+      <div class="period-controls">
         <select id="periodSelect" aria-label="Filtro de período">
           <option value="7">Últimos 7 dias</option>
           <option value="15">Últimos 15 dias</option>
           <option value="30">Últimos 30 dias</option>
           <option value="0" selected>Base completa</option>
         </select>
-        <label class="sr-only" for="periodStart">Data inicial</label><input id="periodStart" type="date" aria-label="Data inicial" title="Data inicial">
-        <label class="sr-only" for="periodEnd">Data final</label><input id="periodEnd" type="date" aria-label="Data final" title="Data final">
+        <div class="date-range-control" aria-label="Intervalo personalizado">
+          <label for="periodStart">De</label><input id="periodStart" type="date" aria-label="Data inicial" title="Data inicial">
+          <span class="date-range-separator">até</span>
+          <label for="periodEnd">Até</label><input id="periodEnd" type="date" aria-label="Data final" title="Data final">
+        </div>
+        <small id="dateRangeInfo" class="date-range-info">Carregando intervalo da base…</small>
       </div>
       <button class="btn ghost sm" id="btnFiltros" type="button" aria-expanded="false">Filtros <span id="filtrosQtd">0</span></button>
       <button class="icon-btn" id="btnNotif" aria-label="Notificações">🔔<i class="badge-dot"></i></button>
@@ -106,6 +110,19 @@
       </form>
     </section>
     <div class="content">
+      <section class="card admin-bootstrap" id="adminBootstrap" hidden aria-live="polite">
+        <div class="card-body">
+          <h3>Ativar primeiro administrador</h3>
+          <p id="adminBootstrapInfo">Não há administrador ativo. A ativação inicial exige um código de uso único configurado no ambiente da Square Cloud.</p>
+          <form id="formBootstrapAdmin" class="filters">
+            <div class="field"><label for="bootstrapAdminToken">Código de ativação</label><input id="bootstrapAdminToken" type="password" autocomplete="off" minlength="32" placeholder="Código configurado no ambiente" required></div>
+            <button class="btn" id="bootstrapAdminSubmit" type="submit">Ativar meu perfil de administrador</button>
+          </form>
+          <p class="note warn mt" id="adminBootstrapHelp">Na Square Cloud, configure NEXO_ADMIN_BOOTSTRAP_TOKEN com um segredo aleatório de pelo menos 32 caracteres. Depois de ativar o primeiro administrador, remova essa variável do ambiente.</p>
+          <p class="error-text" id="adminBootstrapError" role="alert"></p>
+        </div>
+      </section>
+      <p id="dateFilterMessage" class="note warn date-filter-message" hidden role="status"></p>
       <!-- ---------- DASHBOARD ---------- -->
       <section class="page active" id="page-dashboard">
         <div class="grid g4" id="dashKpis"></div>
