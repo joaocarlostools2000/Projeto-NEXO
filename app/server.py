@@ -1132,11 +1132,19 @@ def api_comparar():
             return resultados_com_filtros({"inicio":inicio,"fim":fim})
         if ident.startswith("cenario:"):
             partes=ident.split(":")
-            if len(partes)==3 and partes[2]=="base":
-                return base
-            if len(partes) not in (2,):
+            if len(partes) not in (2,3) or (len(partes)==3 and partes[2]!="base"):
                 raise ValueError("Identificador de cenário inválido.")
             numero_texto=partes[1]
+            try:
+                numero_cenario=int(numero_texto)
+            except ValueError as erro:
+                raise ValueError("Identificador de cenário inválido.") from erro
+            salvo=repositorio.buscar_cenario(session["uid"],numero_cenario)
+            if salvo is None:
+                raise ValueError("Cenário salvo não encontrado para este usuário.")
+            if len(partes)==3:
+                return base
+            return salvo["payload"]["resultado"]
         else:
             numero_texto=ident
         try:
