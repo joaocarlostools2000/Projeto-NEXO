@@ -81,10 +81,30 @@
         <label class="sr-only" for="periodStart">Data inicial</label><input id="periodStart" type="date" aria-label="Data inicial" title="Data inicial">
         <label class="sr-only" for="periodEnd">Data final</label><input id="periodEnd" type="date" aria-label="Data final" title="Data final">
       </div>
+      <button class="btn ghost sm" id="btnFiltros" type="button" aria-expanded="false">Filtros <span id="filtrosQtd">0</span></button>
       <button class="icon-btn" id="btnNotif" aria-label="Notificações">🔔<i class="badge-dot"></i></button>
       <div class="profile-chip"><div class="avatar" id="chipAvatar" style="width:26px;height:26px;font-size:10px">··</div><span id="chipCargo"></span></div>
     </header>
 
+    <section class="filter-panel card" id="filtrosPainel" hidden>
+      <form id="formFiltros" class="card-body">
+        <div class="filters">
+          <div class="field"><label for="fIni">Data inicial</label><input type="date" id="fIni"></div>
+          <div class="field"><label for="fFim">Data final</label><input type="date" id="fFim"></div>
+          <div class="field"><label for="fComunidade">Comunidade (ranking de contas)</label><select id="fComunidade"><option value="">Todas</option></select></div>
+          <div class="field"><label>Atalhos de período</label><div class="filters">
+            <button class="btn ghost sm" type="button" data-atalho="7">7 dias</button>
+            <button class="btn ghost sm" type="button" data-atalho="30">30 dias</button>
+            <button class="btn ghost sm" type="button" data-atalho="90">90 dias</button>
+            <button class="btn ghost sm" type="button" data-atalho="0">Base completa</button>
+            <button class="btn ghost sm" type="button" data-ini="mes">Este mês</button>
+          </div></div>
+        </div>
+        <p id="filtrosAviso" class="note" aria-live="polite">Os filtros de data afetam a análise; a comunidade filtra o ranking de contas.</p>
+        <p id="fErro" class="error-text" aria-live="polite"></p>
+        <div class="filters"><button class="btn" type="submit" id="fAplicar">Aplicar filtros</button><button class="btn ghost" type="button" id="fLimpar">Limpar filtros</button><button class="btn ghost" type="button" id="limparVisual">Limpar destaque visual</button></div>
+      </form>
+    </section>
     <div class="content">
       <!-- ---------- DASHBOARD ---------- -->
       <section class="page active" id="page-dashboard">
