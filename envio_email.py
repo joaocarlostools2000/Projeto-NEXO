@@ -121,3 +121,37 @@ def enviar_confirmacao(destino, nome, link, validade_horas=24):
         <p style="font-size:13px;color:#4A5A6E">O link vale por {validade_horas} horas e só pode ser usado uma vez.</p>
       </div></div>"""
     enviar(destino, "NEXO — Confirme seu e-mail", texto, html)
+
+
+def enviar_codigo_admin(destino, nome, codigo, validade_minutos=10):
+    """Envia o código de uso único para ativar o primeiro administrador."""
+    nome_html = html_lib.escape(nome)
+    texto = (f"Olá, {nome}.\\n\\nFoi solicitada a ativação do primeiro administrador do NEXO.\\n"
+             f"Seu código de segurança é: {codigo}\\n"
+             f"Ele expira em {validade_minutos} minutos e só funciona na sessão que solicitou o envio.\\n\\n"
+             "Se você não solicitou essa ativação, ignore esta mensagem.\\nNEXO — Ponto de Conexão")
+    html = f"""<div style="font-family:Arial,sans-serif;max-width:520px;color:#16202E">
+      <div style="background:#0B1F3A;color:#fff;padding:18px 22px;border-radius:10px 10px 0 0;font-size:20px;letter-spacing:.14em;font-weight:700">NEXO</div>
+      <div style="border:1px solid #E1E7EF;border-top:0;padding:22px;border-radius:0 0 10px 10px">
+        <p>Olá, <b>{nome_html}</b>.</p><p>Foi solicitada a ativação do primeiro administrador do NEXO.</p>
+        <p style="font-size:28px;font-weight:700;letter-spacing:8px;text-align:center;background:#F1F5F9;padding:18px;border-radius:8px">{codigo}</p>
+        <p style="font-size:13px;color:#4A5A6E">O código expira em {validade_minutos} minutos e só funciona na sessão que solicitou o envio. Se não reconhece a solicitação, ignore esta mensagem.</p>
+      </div></div>"""
+    enviar(destino, "NEXO — Código de ativação do administrador", texto, html)
+
+
+def enviar_codigo_convite(destino, codigo, cargo, validade_dias=7):
+    """Envia um código individual para concluir um convite de acesso."""
+    cargo_html = html_lib.escape(cargo)
+    texto = (f"Você recebeu um convite para acessar o NEXO — Ponto de Conexão.\\n"
+             f"Cargo concedido: {cargo}\\nCódigo: {codigo}\\n"
+             f"O código expira em {validade_dias} dias e só pode ser utilizado uma vez.\\n"
+             "Acesse a página de convite do NEXO e informe seu e-mail e este código.")
+    html = f"""<div style="font-family:Arial,sans-serif;max-width:520px;color:#16202E">
+      <div style="background:#0B1F3A;color:#fff;padding:18px 22px;border-radius:10px 10px 0 0;font-size:20px;letter-spacing:.14em;font-weight:700">NEXO</div>
+      <div style="border:1px solid #E1E7EF;border-top:0;padding:22px;border-radius:0 0 10px 10px">
+        <p>Você recebeu um convite para acessar o NEXO.</p><p>Cargo inicial: <b>{cargo_html}</b></p>
+        <p style="font-size:28px;font-weight:700;letter-spacing:8px;text-align:center;background:#F1F5F9;padding:18px;border-radius:8px">{codigo}</p>
+        <p style="font-size:13px;color:#4A5A6E">Código válido por {validade_dias} dias e de uso único. Informe-o junto ao seu e-mail na página de convite.</p>
+      </div></div>"""
+    enviar(destino, "NEXO — Código do convite de acesso", texto, html)

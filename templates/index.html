@@ -113,12 +113,15 @@
       <section class="card admin-bootstrap" id="adminBootstrap" hidden aria-live="polite">
         <div class="card-body">
           <h3>Ativar primeiro administrador</h3>
-          <p id="adminBootstrapInfo">Não há administrador ativo. A ativação inicial exige um código de uso único configurado no ambiente da Square Cloud.</p>
+          <p id="adminBootstrapInfo">Não há administrador ativo. Solicite um código de uso único enviado ao e-mail do proprietário do NEXO.</p>
+          <div class="filters">
+            <button class="btn" id="bootstrapAdminSolicitar" type="button">Enviar código ao meu Gmail</button>
+          </div>
           <form id="formBootstrapAdmin" class="filters">
-            <div class="field"><label for="bootstrapAdminToken">Código de ativação</label><input id="bootstrapAdminToken" type="password" autocomplete="off" minlength="32" placeholder="Código configurado no ambiente" required></div>
-            <button class="btn" id="bootstrapAdminSubmit" type="submit">Ativar meu perfil de administrador</button>
+            <div class="field"><label for="bootstrapAdminCodigo">Código recebido por e-mail</label><input id="bootstrapAdminCodigo" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code" placeholder="8 dígitos" required disabled></div>
+            <button class="btn" id="bootstrapAdminSubmit" type="submit" disabled>Ativar meu perfil de administrador</button>
           </form>
-          <p class="note warn mt" id="adminBootstrapHelp">Na Square Cloud, configure NEXO_ADMIN_BOOTSTRAP_TOKEN com um segredo aleatório de pelo menos 32 caracteres. Depois de ativar o primeiro administrador, remova essa variável do ambiente.</p>
+          <p class="note warn mt" id="adminBootstrapHelp">Configure NEXO_ADMIN_EMAIL e o SMTP do Gmail na Square Cloud. O código expira em 10 minutos.</p>
           <p class="error-text" id="adminBootstrapError" role="alert"></p>
         </div>
       </section>

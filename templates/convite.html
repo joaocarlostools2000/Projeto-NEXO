@@ -20,10 +20,15 @@
 <main class="convite-wrap">
 <section class="convite-card">
 <h1>NEXO</h1>
-<p id="estadoConvite">Validando seu convite…</p>
-<form id="formConvite" hidden>
+<p id="estadoConvite">Informe o e-mail que recebeu o convite e o código enviado.</p>
+<form id="formValidarConvite">
 <label for="email">E-mail do convite</label>
-<input id="email" type="email" readonly required>
+<input id="email" type="email" autocomplete="email" required>
+<label for="codigo">Código recebido por e-mail</label>
+<input id="codigo" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code" required>
+<button id="validar" type="submit">Validar código</button>
+</form>
+<form id="formConvite" hidden>
 <label for="documento">CPF ou CNPJ</label>
 <input id="documento" inputmode="numeric" maxlength="18" required>
 <label for="nome">Nome completo ou razão social</label>
@@ -32,34 +37,63 @@
 <input id="senha" type="password" autocomplete="new-password" required minlength="8">
 <label for="confirmacao">Confirmar senha</label>
 <input id="confirmacao" type="password" autocomplete="new-password" required minlength="8">
-<button id="aceitar" type="submit">Aceitar convite e criar acesso</button>
+<button id="aceitar" type="submit">Concluir cadastro</button>
 </form>
 <div id="mensagem" class="convite-msg" role="status" hidden></div>
 </section>
 </main>
 <script>
 (() => {
-  const token = new URLSearchParams(location.search).get("token") || "";
+  const tokenAntigo = new URLSearchParams(location.search).get("token") || "";
+  const formValidar = document.getElementById("formValidarConvite");
   const form = document.getElementById("formConvite");
   const estado = document.getElementById("estadoConvite");
   const mensagem = document.getElementById("mensagem");
+  let convite = null;
   const mostrar = (texto, erro=false) => {
     mensagem.textContent = texto;
     mensagem.hidden = false;
     mensagem.style.background = erro ? "#fff0f0" : "#edf7f0";
   };
-  const digitos = valor => String(valor || "").replace(/\\D/g, "");
+  const digitos = valor => String(valor || "").replace(/\D/g, "");
+  document.getElementById("codigo").addEventListener("input", e => {
+    e.target.value = digitos(e.target.value).slice(0,8);
+  });
   document.getElementById("documento").addEventListener("input", e => {
     e.target.value = digitos(e.target.value).slice(0,14);
   });
-  fetch("/auth/convite?token=" + encodeURIComponent(token))
-    .then(async r => { const d=await r.json(); if(!r.ok) throw new Error(d.erro || "Convite inválido."); return d; })
-    .then(d => {
-      estado.textContent = "Convite para " + d.cargo_nome + ". Conclua os dados para ativar seu acesso.";
-      document.getElementById("email").value = d.email;
-      form.hidden = false;
-    })
-    .catch(e => { estado.textContent = "Não foi possível validar o convite."; mostrar(e.message, true); });
+  if(tokenAntigo){
+    fetch("/auth/convite?token="+encodeURIComponent(tokenAntigo))
+      .then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.erro||"Convite inválido.");return d;})
+      .then(d=>{
+        convite={email:d.email,token:tokenAntigo};
+        document.getElementById("email").value=d.email;
+        document.getElementById("email").readOnly=true;
+        formValidar.hidden=true;
+        form.hidden=false;
+        estado.textContent="Convite antigo confirmado para "+d.cargo_nome+". Complete seu cadastro.";
+      })
+      .catch(err=>mostrar(err.message,true));
+  }
+  formValidar.addEventListener("submit", async e => {
+    e.preventDefault();
+    const botao=document.getElementById("validar");
+    botao.disabled=true;
+    try{
+      const email=document.getElementById("email").value.trim();
+      const codigo=document.getElementById("codigo").value.trim();
+      const consulta=tokenAntigo ? "/auth/convite?token="+encodeURIComponent(tokenAntigo)
+        : "/auth/convite?email="+encodeURIComponent(email)+"&codigo="+encodeURIComponent(codigo);
+      const r=await fetch(consulta);
+      const d=await r.json();
+      if(!r.ok) throw new Error(d.erro || "Código inválido ou expirado.");
+      convite={email:d.email,codigo,token:tokenAntigo};
+      estado.textContent="Convite confirmado para o cargo "+d.cargo_nome+". Complete seu cadastro.";
+      formValidar.hidden=true;
+      form.hidden=false;
+    }catch(err){mostrar(err.message,true);}
+    finally{botao.disabled=false;}
+  });
   form.addEventListener("submit", async e => {
     e.preventDefault();
     const botao = document.getElementById("aceitar");
@@ -68,7 +102,7 @@
       const r = await fetch("/auth/convite/aceitar", {
         method:"POST",
         headers:{"Content-Type":"application/json","X-Requested-With":"NEXO"},
-        body:JSON.stringify({token,email:document.getElementById("email").value,
+        body:JSON.stringify({email:convite.email,codigo:convite.codigo,token:convite.token,
           documento:document.getElementById("documento").value,nome:document.getElementById("nome").value,
           senha:document.getElementById("senha").value,confirmacao:document.getElementById("confirmacao").value})
       });
