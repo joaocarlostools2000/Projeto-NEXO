@@ -75,7 +75,7 @@ export async function criarGrafo(container, {estado, aoSelecionar, aoSobrevoar, 
     const arestas=d.rede.arestas.map((a,i)=>{
       const sim=simuladas.has(a.de+">"+a.para);
       const reversa=pares.has(a.para+">"+a.de);
-      const curva=reversa?(String(a.de)<String(a.para)?30:-30):0;
+      const curva=reversa?30:0;
       const status=[estado.porId[a.de]?.status,estado.porId[a.para]?.status];
       const cor=sim?"#1E7A5A":status.includes("Alta relevância")?"#C2263C":status.includes("Em análise")?"#D99311":corLinha;
       const maxValor=Math.max(1,...d.rede.arestas.map(e=>e.valor_total||0));
