@@ -10,13 +10,16 @@ export function criarTransacoes(ui) {
   function filtrar(){
     const busca = el("txSearch").value.trim().toUpperCase();
     const conta = el("txConta").value, status = el("txStatus").value;
-    const tipo = el("txTipo").value, min = parseFloat(el("txMin").value) || 0;
+    const tipo = el("txTipo").value, min = el("txMin").value === "" ? 0 : Number(el("txMin").value);
+    const max = el("txMax").value === "" ? Infinity : Number(el("txMax").value);
+    const contaStatus = el("txContaStatus").value;
     return estado.dados.transacoes.filter(t =>
       (!busca || t.id.includes(busca) || t.de.includes(busca) || t.para.includes(busca)) &&
       (!conta || t.de===conta || t.para===conta) &&
       (!status || t.status===status) &&
       (!tipo || t.tipo===tipo) &&
-      t.valor >= min
+      (!contaStatus || estado.porId[t.de]?.status===contaStatus || estado.porId[t.para]?.status===contaStatus) &&
+      t.valor >= min && t.valor <= max
     ).sort((a,b)=> (b.data+b.hora).localeCompare(a.data+a.hora));
   }
 
@@ -74,10 +77,10 @@ export function criarTransacoes(ui) {
     el("txConta").value = contaSel; el("txTipo").value = tipos.includes(tipoSel) ? tipoSel : "";
     if(!ligado){
       ligado = true;
-      ["txSearch","txConta","txStatus","txTipo","txMin"].forEach(id =>
+      ["txSearch","txConta","txStatus","txTipo","txMin","txMax","txContaStatus"].forEach(id =>
         el(id).addEventListener("input", ()=>{ pagina=1; render(); }));
       el("txReset").addEventListener("click", ()=>{
-        ["txSearch","txMin","txConta","txStatus","txTipo"].forEach(id=>el(id).value="");
+        ["txSearch","txMin","txMax","txConta","txStatus","txTipo","txContaStatus"].forEach(id=>el(id).value="");
         pagina=1; render();
       });
       el("txPager").addEventListener("click", e=>{
