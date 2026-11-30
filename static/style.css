@@ -275,3 +275,6 @@ input[type=range]{accent-color:var(--blue);width:100%}
 /* permissões: elementos escondidos conforme o cargo */
 body.sem-simular [data-simular], body.sem-exportar a[href^="/api/exportar"]{display:none !important}
 .cargo-select{padding:5px 8px;font-size:12.5px}
+
+/* Grafos lado a lado na comparação de cenários */
+.compare-graph{width:100%;height:320px;min-height:260px;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden}
