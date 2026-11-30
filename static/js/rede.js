@@ -5,17 +5,23 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
   let corPor="status", focoCom="", paleta="padrao", mostrarRotulos=true;
 
   function legenda(){
+    const acessivel=paleta==="daltonismo";
     if(corPor==="com"){
       el("legenda").innerHTML=estado.dados.comunidades.map(c=>'<span><i style="background:'+corCom(c.id)+'"></i>Comunidade '+c.id+'</span>').join("");
     }else if(corPor==="risco"){
-      el("legenda").innerHTML='<span><i style="background:#C2263C"></i>Risco alto</span><span><i style="background:#D99311"></i>Risco moderado</span><span><i style="background:#0E8A9A"></i>Risco baixo</span><span><i style="background:#1E7A5A"></i>Sem indícios nas regras</span>';
+      el("legenda").innerHTML=acessivel
+        ? '<span><i style="background:#D55E00"></i>Risco alto</span><span><i style="background:#E69F00"></i>Risco moderado</span><span><i style="background:#0072B2"></i>Risco baixo</span><span><i style="background:#009E73"></i>Sem indícios nas regras</span>'
+        : '<span><i style="background:#C2263C"></i>Risco alto</span><span><i style="background:#D99311"></i>Risco moderado</span><span><i style="background:#0E8A9A"></i>Risco baixo</span><span><i style="background:#1E7A5A"></i>Sem indícios nas regras</span>';
     }else if(corPor==="papel"){
-      el("legenda").innerHTML='<span><i style="background:#1B5FA8"></i>Pessoa física</span><span><i style="background:#7B4FC4"></i>Pessoa jurídica</span>';
+      el("legenda").innerHTML=acessivel
+        ? '<span><i style="background:#0072B2"></i>Pessoa física</span><span><i style="background:#CC79A7"></i>Pessoa jurídica</span>'
+        : '<span><i style="background:#1B5FA8"></i>Pessoa física</span><span><i style="background:#7B4FC4"></i>Pessoa jurídica</span>';
     }else{
-      el("legenda").innerHTML='<span><i style="background:var(--blue)"></i>Normal / Revisar</span><span><i style="background:var(--amber)"></i>Em análise</span><span><i style="background:var(--red)"></i>Alta relevância estrutural</span><span><i style="background:var(--green)"></i>Conexão simulada</span>';
+      el("legenda").innerHTML=acessivel
+        ? '<span><i style="background:#0072B2"></i>Normal</span><span><i style="background:#56B4E9"></i>Revisar</span><span><i style="background:#E69F00"></i>Em análise</span><span><i style="background:#D55E00"></i>Alta relevância</span><span><i style="background:#009E73"></i>Conexão simulada</span>'
+        : '<span><i style="background:var(--blue)"></i>Normal / Revisar</span><span><i style="background:var(--amber)"></i>Em análise</span><span><i style="background:var(--red)"></i>Alta relevância estrutural</span><span><i style="background:var(--green)"></i>Conexão simulada</span>';
     }
   }
-
   function painel(id){
     const c=estado.porId[id];
     if(!c) return;
@@ -75,23 +81,6 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
           tip.style.left=(event.clientX+14)+"px";tip.style.top=(event.clientY+14)+"px";tip.style.opacity=1;
         }
       });
-      // Controles ficam fora do canvas e usam listeners explícitos para não depender
-      // de propriedades onclick que podem ser sobrescritas por outros módulos.
-      const acaoZoom = (id, acao) => {
-        const botao = el(id);
-        if (!botao || botao.dataset.nexoZoomLigado === "1") return;
-        botao.dataset.nexoZoomLigado = "1";
-        botao.addEventListener("click", evento => {
-          evento.preventDefault();
-          evento.stopPropagation();
-          if (!grafo) return;
-          grafo.cy.resize();
-          acao();
-        });
-      };
-      acaoZoom("zIn", () => grafo.aproximar());
-      acaoZoom("zOut", () => grafo.afastar());
-      acaoZoom("zFit", () => grafo.ajustar());
       el("swLabels").onclick=()=>{
         mostrarRotulos=!mostrarRotulos;
         el("swLabels").classList.toggle("on",mostrarRotulos);
@@ -111,7 +100,12 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
         grafo.configurar({corPor});legenda();
       };
       el("focoCom").onchange=e=>{focoCom=e.target.value;grafo.configurar({focoCom});};
-      el("paleta").onchange=e=>{paleta=e.target.value;grafo.configurar({paleta});legenda();};
+      el("paleta").onchange=e=>{
+        paleta=e.target.value;
+        grafo.configurar({paleta});
+        legenda();
+        window.dispatchEvent(new CustomEvent("nexo:paleta-alterada",{detail:paleta}));
+      };
       el("buscaConta")?.addEventListener("keydown",e=>{
         if(e.key==="Enter"){const id=e.currentTarget.value.trim().toUpperCase();if(estado.porId[id])grafo.focar(id);else ui.toast("Conta não encontrada na rede.",true);}
       });
@@ -123,6 +117,28 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
 
   function interacoes(){
     if(ligado)return;
+    // Os controles são ligados independentemente da criação do grafo.
+    // Assim, um clique rápido também aguarda a instância ficar pronta.
+    const ligarZoom=(id,metodo)=>{
+      const botao=el(id);
+      if(!botao||botao.dataset.nexoZoomLigado==="1")return;
+      botao.dataset.nexoZoomLigado="1";
+      botao.addEventListener("click",async evento=>{
+        evento.preventDefault();
+        evento.stopPropagation();
+        try{
+          const instancia=await garantirGrafo();
+          await new Promise(resolve=>requestAnimationFrame(resolve));
+          instancia.cy.resize();
+          instancia[metodo]();
+        }catch(erro){
+          ui.toast("Não foi possível ajustar a visualização: "+esc(erro.message),true);
+        }
+      });
+    };
+    ligarZoom("zIn","aproximar");
+    ligarZoom("zOut","afastar");
+    ligarZoom("zFit","ajustar");
     el("redeTabs").addEventListener("click",async e=>{
       const b=e.target.closest("button[data-tab]");if(!b)return;
       [...el("redeTabs").children].forEach(x=>x.classList.toggle("active",x===b));
@@ -214,6 +230,7 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
     const estadoMini={dados,porId:Object.fromEntries(dados.contas.map(c=>[c.id,c]))};
     const {criarGrafo}=await import("./grafo.js");
     grafoComunidade=await criarGrafo(el("grafoComCanvas"),{estado:estadoMini,aoSelecionar:id=>painel(id)});
+    grafoComunidade.configurar({paleta});
     grafoComunidade.atualizar();
     await new Promise(resolve=>requestAnimationFrame(resolve));
     grafoComunidade.cy.resize();grafoComunidade.ajustar();
@@ -291,7 +308,16 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
       <p style="font-size:12px;color:var(--ink-3)">${esc(e.observacao)}</p>`;
   }
 
-  function init(){interacoes();}
+  function init(){
+    interacoes();
+    window.addEventListener("nexo:paleta",e=>{
+      paleta=e.detail==="daltonismo"?"daltonismo":"padrao";
+      if(el("paleta"))el("paleta").value=paleta;
+      if(grafo)grafo.configurar({paleta});
+      if(grafoComunidade)grafoComunidade.configurar({paleta});
+      legenda();
+    });
+  }
   function atualizar(){
     if(!ligado) init();
     legenda();estatisticas();padroes();comunidades();

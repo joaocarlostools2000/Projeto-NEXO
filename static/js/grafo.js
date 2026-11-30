@@ -5,12 +5,19 @@ const CORES = {
   padrao:["#1B5FA8","#D99311","#1E7A5A","#C2263C","#7B4FC4","#0E8A9A","#B5578A","#6B7D1E","#8A5A2B","#4A5A6E","#2F9E44","#E8590C"],
   daltonismo:["#0072B2","#E69F00","#009E73","#D55E00","#CC79A7","#56B4E9","#F0E442","#000000"]
 };
-const corStatus = status => status==="Alta relevância" ? "#C2263C"
-  : status==="Em análise" ? "#D99311" : status==="Revisar" ? "#0E8A9A" : "#1B5FA8";
-const corRisco = nivel => /alt[ao]|cr[ií]tic[ao]/i.test(String(nivel||"")) ? "#C2263C"
-  : /m[eé]di[ao]|moderad[ao]/i.test(String(nivel||"")) ? "#D99311"
-  : /baix[ao]/i.test(String(nivel||"")) ? "#0E8A9A" : "#1E7A5A";
-const corPapel = titular => /jur[ií]dica|empresa|pj/i.test(String(titular||"")) ? "#7B4FC4" : "#1B5FA8";
+const corStatus = (status, paleta="padrao") => paleta==="daltonismo"
+  ? (status==="Alta relevância" ? "#D55E00" : status==="Em análise" ? "#E69F00" : status==="Revisar" ? "#56B4E9" : "#0072B2")
+  : (status==="Alta relevância" ? "#C2263C" : status==="Em análise" ? "#D99311" : status==="Revisar" ? "#0E8A9A" : "#1B5FA8");
+const corRisco = (nivel, paleta="padrao") => paleta==="daltonismo"
+  ? (/alt[ao]|cr[ií]tic[ao]/i.test(String(nivel||"")) ? "#D55E00"
+    : /m[eé]di[ao]|moderad[ao]/i.test(String(nivel||"")) ? "#E69F00"
+    : /baix[ao]/i.test(String(nivel||"")) ? "#0072B2" : "#009E73")
+  : (/alt[ao]|cr[ií]tic[ao]/i.test(String(nivel||"")) ? "#C2263C"
+    : /m[eé]di[ao]|moderad[ao]/i.test(String(nivel||"")) ? "#D99311"
+    : /baix[ao]/i.test(String(nivel||"")) ? "#0E8A9A" : "#1E7A5A");
+const corPapel = (titular, paleta="padrao") => paleta==="daltonismo"
+  ? (/jur[ií]dica|empresa|pj/i.test(String(titular||"")) ? "#CC79A7" : "#0072B2")
+  : (/jur[ií]dica|empresa|pj/i.test(String(titular||"")) ? "#7B4FC4" : "#1B5FA8");
 
 export async function criarGrafo(container, {estado, aoSelecionar, aoSobrevoar, aoMover}={}) {
   const modulo = await import("../vendor/cytoscape/cytoscape.esm.min.mjs");
@@ -52,14 +59,14 @@ export async function criarGrafo(container, {estado, aoSelecionar, aoSobrevoar, 
   container.cy = cy;
 
   function corNo(n) {
-    if(n.simulada) return "#1E7A5A";
+    if(n.simulada) return paleta==="daltonismo" ? "#009E73" : "#1E7A5A";
     if(corPor==="com") return CORES[paleta][(Math.max(1,n.com)-1)%CORES[paleta].length];
     if(corPor==="risco"){
       const r=(estado.dados.risco?.contas||[]).find(x=>x.conta===n.conta);
-      return corRisco(r?.nivel);
+      return corRisco(r?.nivel,paleta);
     }
-    if(corPor==="papel") return corPapel(n.titular);
-    return corStatus(n.status);
+    if(corPor==="papel") return corPapel(n.titular,paleta);
+    return corStatus(n.status,paleta);
   }
   // Todas as contas usam círculos; comunidade, risco e titular são distinguidos por cor e legenda.
   function formaNo() { return "ellipse"; }

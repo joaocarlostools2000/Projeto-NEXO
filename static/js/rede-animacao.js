@@ -119,6 +119,19 @@ export function criarAnimacaoRede(){
     $("animInicio").addEventListener("click",async()=>{parar();await garantirGrafo();passo=0;atualizar();});
     $("animProximo").addEventListener("click",async()=>{parar();await garantirGrafo();proximo();});
     $("animPlay").addEventListener("click",async()=>{await garantirGrafo();reproduzir();});
+    // O Cytoscape pode ser criado enquanto a aba de padrões está oculta.
+    // Redimensiona e reenquadra o grafo assim que a aba fica visível.
+    $("redeTabs")?.addEventListener("click",async e=>{
+      if(!e.target.closest('button[data-tab="padroes"]'))return;
+      try{
+        await garantirGrafo();
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+        cy.resize();
+        cy.fit(undefined,55);
+      }catch(_erro){
+        // garantirGrafo já apresenta a mensagem de falha na área da animação.
+      }
+    });
     window.addEventListener("resize",()=>cy?.resize());
     window.addEventListener("nexo:page",e=>{if(e.detail==="rede")garantirGrafo();});
   }

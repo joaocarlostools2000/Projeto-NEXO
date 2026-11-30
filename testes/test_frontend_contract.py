@@ -86,6 +86,29 @@ class TestContratoGrafoFrontend(unittest.TestCase):
         self.assertIn("export function criarRede", self.rede)
         self.assertIn("static/js/rede.js", workflow)
 
+    def test_simulador_e_animacao_estao_integrados(self):
+        simulador = (RAIZ / "static" / "js" / "simulador.js").read_text(encoding="utf-8")
+        animacao = (RAIZ / "static" / "js" / "rede-animacao.js").read_text(encoding="utf-8")
+        sessao = (RAIZ / "static" / "js" / "session.js").read_text(encoding="utf-8")
+        for seletor in (
+            'id="page-simulador"', 'id="simForm"', 'id="simDe"', 'id="simPara"',
+            'id="simValor"', 'id="simData"', 'id="simHora"', 'id="simTipo"',
+            'id="simPrevia"', 'id="simEnviar"', 'id="simImpacto"', 'id="simLista"',
+            'id="simRestaurar"',
+        ):
+            self.assertIn(seletor, self.html)
+        self.assertIn("simulador.init()", self.app)
+        self.assertIn("simulador.render()", self.app)
+        self.assertIn('/api/transacoes/validar', simulador)
+        self.assertIn('/api/transacoes', simulador)
+        self.assertIn('button[data-tab="padroes"]', animacao)
+        self.assertIn("cy.resize()", animacao)
+        self.assertIn("cy.fit(undefined,55)", animacao)
+        self.assertIn('ligarZoom("zIn","aproximar")', self.rede)
+        self.assertIn('ligarZoom("zOut","afastar")', self.rede)
+        self.assertIn('ligarZoom("zFit","ajustar")', self.rede)
+        self.assertIn('simulador:"simular"', sessao)
+
     def test_versao_e_integridade_do_vendor(self):
         conteudo = self.vendor.read_bytes()
         self.assertIn(b'Gh.version="3.34.4"', conteudo)

@@ -13,6 +13,7 @@ async function carregarConfiguracoes(){
     }).join("");
     const p=(await api("/api/preferencias")).preferencias;
     document.querySelectorAll("#cfgPreferencias [data-pref]").forEach(x=>{if(p[x.dataset.pref]!==undefined)x.value=String(p[x.dataset.pref]);});
+    window.dispatchEvent(new CustomEvent("nexo:paleta",{detail:p.paleta==="daltonismo"?"daltonismo":"padrao"}));
     document.querySelectorAll("#cfgPreferencias [data-pref-bool]").forEach(x=>{if(p[x.dataset.prefBool]!==undefined)x.checked=!!p[x.dataset.prefBool];});
   }catch(e){$("cfgRiscoErro").textContent=e.message;}
 }
@@ -48,10 +49,16 @@ function init(){
       document.querySelectorAll("#cfgPreferencias [data-pref]").forEach(x=>preferencias[x.dataset.pref]=x.value);
       document.querySelectorAll("#cfgPreferencias [data-pref-bool]").forEach(x=>preferencias[x.dataset.prefBool]=x.checked);
       await api("/api/preferencias",{method:"PUT",body:JSON.stringify({preferencias:preferencias})});
+      if(preferencias.paleta)window.dispatchEvent(new CustomEvent("nexo:paleta",{detail:preferencias.paleta}));
       ui.toast("Preferências salvas.");
     }catch(e){ui.toast(esc(e.message),true);}
   }
   $("cfgPreferenciasSalvar").addEventListener("click",salvarPreferencias);
+  window.addEventListener("nexo:paleta-alterada",e=>{
+    const valor=e.detail==="daltonismo"?"daltonismo":"padrao";
+    if($("prefPaleta"))$("prefPaleta").value=valor;
+    api("/api/preferencias",{method:"PUT",body:JSON.stringify({preferencias:{paleta:valor}})}).catch(()=>{});
+  });
   document.querySelector("#prefModal [data-pref-padrao]").addEventListener("click",async()=>{
     $("prefPeriodo").value="0";$("prefPaleta").value="padrao";
     document.querySelector('[data-pref-bool="rotulos_grafo"]').checked=true;
