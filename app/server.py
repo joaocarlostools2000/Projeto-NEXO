@@ -958,8 +958,7 @@ def api_listar_transacoes():
 @exige("simular")
 def api_validar_transacao():
     d = corpo()
-    candidata = {
-        "id_transacao": "PREVIA_NEXO",
+    base = {
         "conta_origem": str(d.get("de", "")).strip().upper(),
         "conta_destino": str(d.get("para", "")).strip().upper(),
         "valor": str(d.get("valor", "")).replace(",", "."),
@@ -967,20 +966,34 @@ def api_validar_transacao():
         "hora": str(d.get("hora", "")),
         "tipo_transacao": str(d.get("tipo", "PIX")).strip() or "PIX",
     }
+    repetir = d.get("repetir") or {}
     try:
+        vezes = int(repetir.get("vezes", 1))
+        intervalo = int(repetir.get("a_cada_dias", 1))
+        if not 1 <= vezes <= 50 or not 1 <= intervalo <= 365:
+            raise ValueError("A repetição permite de 1 a 50 transações, com intervalo de 1 a 365 dias.")
+        data_inicial = date.fromisoformat(base["data"])
         existentes = [linha_csv(t) for t in BASE_TRANSACOES] + simuladas_usuario()
-        _, validadas = main.validar_dados(BASE_CONTAS, existentes + [candidata])
-        transacao = validadas[-1]
         instituicoes = atribuir_instituicoes(BASE_CONTAS, [
             *BASE_TRANSACOES,
             *[{"de": s["conta_origem"], "para": s["conta_destino"],
                "tipo": s["tipo_transacao"]} for s in simuladas_usuario()]
         ])
-        avaliacao = avaliar_transacao(transacao, BASE_CONTAS, instituicoes, regras_bancarias)
+        previsoes = []
+        candidatas = []
+        for indice in range(vezes):
+            candidata = {**base, "id_transacao": f"PREVIA_NEXO_{indice+1:02d}",
+                         "data": (data_inicial + timedelta(days=indice * intervalo)).isoformat()}
+            _, validadas = main.validar_dados(BASE_CONTAS, existentes + candidatas + [candidata])
+            transacao = validadas[-1]
+            avaliacao = avaliar_transacao(transacao, BASE_CONTAS, instituicoes, regras_bancarias)
+            previsoes.append({"transacao": candidata, "validacao_bancaria": avaliacao})
+            candidatas.append(candidata)
+        return jsonify({"previsoes": previsoes,
+                        "valida": all(p["validacao_bancaria"]["valida"] for p in previsoes),
+                        "aviso": "A prévia não grava transações; a confirmação recalcula todas as regras."})
     except (ValueError, KeyError, IndexError) as erro:
         return erro_auth(erro, 400)
-    return jsonify({"transacao": candidata, "validacao_bancaria": avaliacao,
-                    "valida": avaliacao["valida"]})
 
 
 @app.post("/api/transacoes")
@@ -990,30 +1003,53 @@ def api_nova_transacao():
     with trava:
         antes = resumo_contas(resultados())
         uid = session["uid"]
-        simuladas = simuladas_usuario()
-        nova = {
-            "id_transacao": repositorio.proximo_id_simulacao(uid),
-            "conta_origem": str(d.get("de", "")).strip().upper(),
-            "conta_destino": str(d.get("para", "")).strip().upper(),
-            "valor": str(d.get("valor", "")).replace(",", "."),
-            "data": str(d.get("data", "")),
-            "hora": str(d.get("hora", "")),
-            "tipo_transacao": str(d.get("tipo", "PIX")).strip() or "PIX",
-        }
+        adicionadas = []
         try:
+            repetir = d.get("repetir") or {}
+            vezes = int(repetir.get("vezes", 1))
+            intervalo = int(repetir.get("a_cada_dias", 1))
+            if not 1 <= vezes <= 50 or not 1 <= intervalo <= 365:
+                raise ValueError("A repetição permite de 1 a 50 transações, com intervalo de 1 a 365 dias.")
+            if len(simuladas_usuario()) + vezes > repositorio.LIMITE_SIMULACOES:
+                raise ValueError(f"O limite de {repositorio.LIMITE_SIMULACOES} transações simuladas por usuário seria excedido.")
+            data_inicial = date.fromisoformat(str(d.get("data", "")))
+            base = {
+                "conta_origem": str(d.get("de", "")).strip().upper(),
+                "conta_destino": str(d.get("para", "")).strip().upper(),
+                "valor": str(d.get("valor", "")).replace(",", "."),
+                "hora": str(d.get("hora", "")),
+                "tipo_transacao": str(d.get("tipo", "PIX")).strip() or "PIX",
+            }
+            simuladas = simuladas_usuario()
             instituicoes = atribuir_instituicoes(BASE_CONTAS, BASE_TRANSACOES + [
                 {**s, "de": s["conta_origem"], "para": s["conta_destino"],
                  "tipo": s["tipo_transacao"]} for s in simuladas
             ])
-            validacao_bancaria = avaliar_transacao(nova, BASE_CONTAS, instituicoes, regras_bancarias)
-            if not validacao_bancaria["valida"]:
-                return jsonify({"erro": "Transação bloqueada pelas regras bancárias simuladas.",
-                                "validacao_bancaria": validacao_bancaria}), 400
-            repositorio.adicionar_transacao_simulada(uid, nova)
+            transacoes_novas = []
+            for indice in range(vezes):
+                nova = {
+                    "id_transacao": repositorio.proximo_id_simulacao(uid),
+                    **base,
+                    "data": (data_inicial + timedelta(days=indice * intervalo)).isoformat(),
+                }
+                linhas = [linha_csv(t) for t in BASE_TRANSACOES] + simuladas + transacoes_novas + [nova]
+                main.validar_dados(BASE_CONTAS, linhas)
+                validacao_bancaria = avaliar_transacao(nova, BASE_CONTAS, instituicoes, regras_bancarias)
+                if not validacao_bancaria["valida"]:
+                    raise ValueError("Transação bloqueada pelas regras bancárias simuladas: " +
+                                     "; ".join(r["motivo"] for r in validacao_bancaria["regras_acionadas"] if r["acao"] == "bloquear"))
+                repositorio.adicionar_transacao_simulada(uid, nova)
+                adicionadas.append(nova["id_transacao"])
+                transacoes_novas.append(nova)
             depois = resumo_contas(resultados())
-        except ValueError as erro:
-            repositorio.remover_transacao_simulada(uid, nova["id_transacao"])
-            return jsonify({"erro": str(erro)}), 400
+        except (ValueError, KeyError, IndexError) as erro:
+            for ident in reversed(adicionadas):
+                repositorio.remover_transacao_simulada(uid, ident)
+            return erro_auth(erro, 400)
+        except Exception:
+            for ident in reversed(adicionadas):
+                repositorio.remover_transacao_simulada(uid, ident)
+            raise
     impacto = []
     for id_conta, novo in depois.items():
         velho = antes[id_conta]
@@ -1022,7 +1058,9 @@ def api_nova_transacao():
             impacto.append({"id": id_conta, "antes": velho, "depois": novo,
                             "delta_score": round(novo["score"] - velho["score"], 2)})
     impacto.sort(key=lambda x: -abs(x["delta_score"]))
-    return jsonify({"transacao": nova, "impacto": impacto, "validacao_bancaria": validacao_bancaria}), 201
+    return jsonify({"transacao": transacoes_novas[0], "transacoes": transacoes_novas,
+                    "impacto": impacto, "quantidade": len(transacoes_novas),
+                    "validacao_bancaria": validacao_bancaria}), 201
 
 
 @app.delete("/api/transacoes/<tid>")
