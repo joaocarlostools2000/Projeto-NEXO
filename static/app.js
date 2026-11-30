@@ -174,15 +174,13 @@ async function verificarEstadoAdministrador(){
   try{
     const r=await api("/auth/estado-administracao");
     painel.hidden=!r.bootstrap_disponivel;
-    if(r.bootstrap_disponivel && !r.token_configurado){
-      el("adminBootstrapInfo").textContent="Não há administrador ativo, mas falta configurar o código de ativação no ambiente da Square Cloud.";
-      el("bootstrapAdminToken").disabled=true;
-      el("bootstrapAdminSubmit").disabled=true;
-    }else{
-      el("adminBootstrapInfo").textContent="Não há administrador ativo. Use o código de ativação configurado no ambiente para transformar sua conta atual no primeiro administrador.";
-      el("bootstrapAdminToken").disabled=false;
-      el("bootstrapAdminSubmit").disabled=false;
-    }
+    el("bootstrapAdminSolicitar").disabled=!r.email_configurado;
+    el("bootstrapAdminCodigo").disabled=true;
+    el("bootstrapAdminSubmit").disabled=true;
+    el("adminBootstrapInfo").textContent=r.email_configurado
+      ? "Não há administrador ativo. Solicite um código de uso único; ele será enviado ao e-mail de administração configurado."
+      : "Não há administrador ativo, mas falta configurar NEXO_ADMIN_EMAIL na Square Cloud.";
+    el("adminBootstrapHelp").textContent="O código é enviado somente ao e-mail do proprietário configurado em NEXO_ADMIN_EMAIL, vale por 10 minutos e só funciona nesta sessão.";
   }catch(_){painel.hidden=true;}
 }
 
@@ -289,13 +287,25 @@ async function init(){
     await api("/auth/sair", {method:"POST"}).catch(()=>{});
     location.href = "/login";
   });
+  el("bootstrapAdminSolicitar").addEventListener("click",async()=>{
+    const botao=el("bootstrapAdminSolicitar"),erro=el("adminBootstrapError");
+    botao.disabled=true;erro.textContent="";
+    try{
+      const r=await api("/auth/solicitar-codigo-primeiro-administrador",{method:"POST",body:JSON.stringify({})});
+      el("bootstrapAdminCodigo").disabled=false;
+      el("bootstrapAdminSubmit").disabled=false;
+      el("bootstrapAdminCodigo").focus();
+      ui.toast("Código enviado para "+r.email+".");
+    }catch(err){erro.textContent=err.message;}
+    finally{botao.disabled=false;}
+  });
   el("formBootstrapAdmin").addEventListener("submit", async e=>{
     e.preventDefault();
     const botao=el("bootstrapAdminSubmit"), erro=el("adminBootstrapError");
     botao.disabled=true;erro.textContent="";
     try{
-      await api("/auth/ativar-primeiro-administrador",{method:"POST",body:JSON.stringify({token:el("bootstrapAdminToken").value})});
-      el("bootstrapAdminToken").value="";
+      await api("/auth/ativar-primeiro-administrador",{method:"POST",body:JSON.stringify({codigo:el("bootstrapAdminCodigo").value})});
+      el("bootstrapAdminCodigo").value="";
       await carregarUsuario();
       await verificarEstadoAdministrador();
       await usuarios.carregar();
