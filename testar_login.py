@@ -63,6 +63,7 @@ c = cliente()
 assert c.get("/health").get_json() == {"status": "ok", "servico": "nexo"}
 assert c.get("/").status_code == 200  # página pública
 assert c.get("/app").status_code == 302 and "/login" in c.get("/app").headers["Location"]
+assert c.get("/cadastro").status_code == 200
 assert c.get("/api/resultados").status_code == 401
 with patch.object(google_oidc, "configuracao", side_effect=google_oidc.GoogleOIDCError("sem credenciais")):
     assert c.get("/auth/google").status_code == 503
@@ -117,13 +118,14 @@ assert c.get("/api/resultados").status_code == 401
 
 # ---- 4. login: senha errada, bloqueio após 5 tentativas
 auth.cadastrar(CPF_VIS, "Visu Bloqueio", "vis@nexo.test", "Senha123", "Senha123")
-for i in range(4):
+mensagem_credencial = "E-mail, CPF/CNPJ ou senha inválidos."
+for _ in range(5):
     r = c.post("/auth/entrar", headers=H, json={"documento": CPF_VIS, "senha": "errada1"})
-    assert r.status_code == 401 and f"Restam {4 - i}" in r.get_json()["erro"]
-r = c.post("/auth/entrar", headers=H, json={"documento": CPF_VIS, "senha": "errada1"})
-assert "bloqueado" in r.get_json()["erro"]
+    assert r.status_code == 401 and r.get_json()["erro"] == mensagem_credencial
+linha_bloqueada = auth.buscar_por_documento(CPF_VIS)
+assert linha_bloqueada["bloqueado_ate"] is not None
 r = c.post("/auth/entrar", headers=H, json={"documento": CPF_VIS, "senha": "Senha123"})
-assert r.status_code == 401 and "bloqueado" in r.get_json()["erro"]  # mesmo com a senha certa
+assert r.status_code == 401 and r.get_json()["erro"] == mensagem_credencial
 
 # ---- 5. esqueci minha senha → e-mail → redefinir (também desbloqueia)
 r = c.post("/auth/esqueci", headers=H, json={"documento": CPF_VIS})
@@ -140,6 +142,9 @@ assert c.post("/auth/redefinir", headers=H, json={"token": token, "senha": "Nova
 assert c.post("/auth/redefinir", headers=H, json={"token": token, "senha": "NovaSenha9",
                                                   "confirmacao": "NovaSenha9"}).status_code == 400  # uso único
 assert c.post("/auth/entrar", headers=H, json={"documento": CPF_VIS, "senha": "NovaSenha9"}).status_code == 200
+c.post("/auth/sair", headers=H)
+assert c.post("/auth/entrar", headers=H, json={"login":"vis@nexo.test","senha":"NovaSenha9"}).status_code == 200
+assert c.post("/auth/sair", headers=H).status_code == 200
 assert c.post("/auth/esqueci", headers=H, json={"documento": CNPJ[:-2] + "00"}).status_code == 400
 c.post("/auth/sair", headers=H)
 
