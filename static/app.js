@@ -186,7 +186,7 @@ async function verificarEstadoAdministrador(){
   }catch(_){painel.hidden=true;}
 }
 
-function init(){
+async function init(){
   el("overlay").addEventListener("click", e => { if(e.target.id==="overlay") ui.closeModal(); });
   document.addEventListener("keydown", e => { if(e.key==="Escape"){ ui.closeModal(); ui.closeDrawer(); } });
   relatorios.init(); arquitetura.init(); config.init(); simulador.init();
