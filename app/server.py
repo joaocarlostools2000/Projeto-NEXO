@@ -1116,10 +1116,31 @@ def api_comparar():
     def resolver(ident):
         if ident == "base":
             return base
-        if ident == "atual":
+        if ident in {"atual", "rascunho"}:
             return atual
+        if ident.startswith("recorte:"):
+            partes=ident.split(":")
+            if len(partes)!=3:
+                raise ValueError("Recorte inválido. Use recorte:AAAA-MM-DD:AAAA-MM-DD.")
+            inicio,fim=partes[1],partes[2]
+            try:
+                date.fromisoformat(inicio);date.fromisoformat(fim)
+            except ValueError as erro:
+                raise ValueError("Datas do recorte inválidas.") from erro
+            if inicio>fim:
+                raise ValueError("A data inicial do recorte não pode ser posterior à final.")
+            return resultados_com_filtros({"inicio":inicio,"fim":fim})
+        if ident.startswith("cenario:"):
+            partes=ident.split(":")
+            if len(partes)==3 and partes[2]=="base":
+                return base
+            if len(partes) not in (2,):
+                raise ValueError("Identificador de cenário inválido.")
+            numero_texto=partes[1]
+        else:
+            numero_texto=ident
         try:
-            numero = int(ident)
+            numero = int(numero_texto)
         except ValueError:
             raise ValueError("Cenário de comparação inválido.")
         salvo = repositorio.buscar_cenario(session["uid"], numero)
