@@ -358,8 +358,12 @@ def _hash_token(token):
 
 def criar_token_recuperacao(documento):
     """Retorna (usuario, token) ou (None, None) se não houver cadastro ativo."""
-    doc, _ = validar_documento(documento)
-    linha = buscar_por_documento(doc)
+    identificador=str(documento or "").strip()
+    if "@" in identificador:
+        linha=buscar_por_email(identificador)
+    else:
+        doc, _ = validar_documento(identificador)
+        linha = buscar_por_documento(doc)
     if linha is None or not linha["ativo"]:
         return None, None
     token = secrets.token_urlsafe(32)
