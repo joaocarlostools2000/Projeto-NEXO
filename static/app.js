@@ -145,7 +145,8 @@ const titulos = {
 function irPara(pagina, param){
   if(!titulos[pagina]) pagina = "dashboard";
   const perm = PERMISSAO_PAGINA[pagina];
-  if(perm && !pode(perm)){
+  const acessoProprietario = pagina === "usuarios" && !!estado.podeReivindicarAdmin;
+  if(perm && !pode(perm) && !acessoProprietario){
     ui.toast(`O cargo ${estado.usuario.cargo_nome} não tem acesso a esta tela.`, true);
     pagina = "dashboard";
   }
@@ -173,7 +174,12 @@ async function verificarEstadoAdministrador(){
   const painel=el("adminBootstrap");
   try{
     const r=await api("/auth/estado-administracao");
-    painel.hidden=!r.bootstrap_disponivel;
+    estado.podeReivindicarAdmin=!!(r.bootstrap_disponivel && r.email_configurado && r.email_compativel);
+    painel.hidden=!r.bootstrap_disponivel || !estado.podeReivindicarAdmin;
+    el("usuariosAdminConteudo").hidden=!pode("gerenciar_usuarios");
+    const botaoUsuarios=document.querySelector('#nav button[data-page="usuarios"]');
+    if(botaoUsuarios) botaoUsuarios.hidden=!pode("gerenciar_usuarios") && !estado.podeReivindicarAdmin;
+    el("navAdmin").hidden=!pode("gerenciar_usuarios") && !pode("ver_auditoria") && !estado.podeReivindicarAdmin;
     el("bootstrapAdminSolicitar").disabled=!(r.email_configurado && r.email_compativel && r.smtp_configurado);
     el("bootstrapAdminCodigo").disabled=true;
     el("bootstrapAdminSubmit").disabled=true;
@@ -186,7 +192,12 @@ async function verificarEstadoAdministrador(){
           : "Sua conta corresponde ao Gmail proprietário. Enviaremos um código de segurança para confirmar seu acesso de administrador.";
     el("adminBootstrapHelp").textContent="O código vai para NEXO_ADMIN_EMAIL, expira em 10 minutos e só funciona na sessão que o solicitou. Esta ativação também funciona se já existir outro administrador.";
   }catch(err){
-    painel.hidden=false;
+    estado.podeReivindicarAdmin=false;
+    painel.hidden=true;
+    el("usuariosAdminConteudo").hidden=!pode("gerenciar_usuarios");
+    const botaoUsuarios=document.querySelector('#nav button[data-page="usuarios"]');
+    if(botaoUsuarios) botaoUsuarios.hidden=!pode("gerenciar_usuarios");
+    el("navAdmin").hidden=!pode("gerenciar_usuarios") && !pode("ver_auditoria");
     el("bootstrapAdminSolicitar").disabled=true;
     el("adminBootstrapInfo").textContent="Não foi possível consultar o estado do acesso administrativo: "+err.message;
   }
