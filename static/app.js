@@ -191,8 +191,10 @@ async function init(){
     e.preventDefault();el("fErro").textContent="";
     const ini=el("fIni").value,fim=el("fFim").value;
     if(ini&&fim&&ini>fim){el("fErro").textContent="A data inicial não pode ser posterior à data final.";return;}
-    estado.filtroInicio=ini;estado.filtroFim=fim;estado.periodo=0;
-    el("periodSelect").value="0";el("periodStart").value=ini;el("periodEnd").value=fim;
+    estado.filtroInicio=ini;estado.filtroFim=fim;
+    estado.periodo=(ini||fim)?0:Number(el("periodSelect").value);
+    if(ini||fim)el("periodSelect").value="0";
+    el("periodStart").value=ini;el("periodEnd").value=fim;
     el("fCom").value=el("fComunidade").value;
     try{await carregar();contas.render();atualizarRotuloPeriodo();atualizarResumoFiltros();}
     catch(err){el("fErro").textContent=err.message;}
@@ -237,7 +239,8 @@ async function init(){
   const atualizarRotuloPeriodo=()=>{ el("periodLabel").textContent=(estado.filtroInicio||estado.filtroFim)?`${estado.filtroInicio?fmtData(estado.filtroInicio):"início"} até ${estado.filtroFim?fmtData(estado.filtroFim):"hoje"}`:(estado.periodo?`últimos ${estado.periodo} dias`:"base completa"); };
   el("periodSelect").addEventListener("change", async e=>{
     estado.periodo=+e.target.value; estado.filtroInicio=estado.filtroFim="";
-    el("periodStart").value=el("periodEnd").value=""; atualizarRotuloPeriodo();
+    el("periodStart").value=el("periodEnd").value=el("fIni").value=el("fFim").value="";
+    atualizarRotuloPeriodo();atualizarResumoFiltros();
     try{await carregar();}catch(err){ui.toast(esc(err.message),true);}
   });
   ["periodStart","periodEnd"].forEach(id=>el(id).addEventListener("change",async()=>{
