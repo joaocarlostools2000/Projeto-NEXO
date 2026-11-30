@@ -7,9 +7,9 @@ const CORES = {
 };
 const corStatus = status => status==="Alta relevância" ? "#C2263C"
   : status==="Em análise" ? "#D99311" : status==="Revisar" ? "#0E8A9A" : "#1B5FA8";
-const corRisco = nivel => /alto|cr[ií]tico/i.test(String(nivel||"")) ? "#C2263C"
-  : /m[eé]dio|moderado/i.test(String(nivel||"")) ? "#D99311"
-  : /baixo/i.test(String(nivel||"")) ? "#0E8A9A" : "#1E7A5A";
+const corRisco = nivel => /alt[ao]|cr[ií]tic[ao]/i.test(String(nivel||"")) ? "#C2263C"
+  : /m[eé]di[ao]|moderad[ao]/i.test(String(nivel||"")) ? "#D99311"
+  : /baix[ao]/i.test(String(nivel||"")) ? "#0E8A9A" : "#1E7A5A";
 const corPapel = titular => /jur[ií]dica|empresa|pj/i.test(String(titular||"")) ? "#7B4FC4" : "#1B5FA8";
 
 export async function criarGrafo(container, {estado, aoSelecionar, aoSobrevoar, aoMover}={}) {
