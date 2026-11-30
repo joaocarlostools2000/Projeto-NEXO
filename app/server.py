@@ -339,16 +339,27 @@ def favicon():
 
 @app.post("/auth/verificar")
 def auth_verificar():
+    dados=corpo()
+    identificador=str(dados.get("login") or dados.get("documento") or "").strip()
+    if "@" in identificador:
+        linha=auth.buscar_por_email(identificador)
+        if linha is None:
+            return jsonify({"cadastrado":False,"tipo":"E-mail","documento":identificador,
+                            "email_confirmado":None})
+        if not linha["ativo"]:
+            return erro_auth("Usuário desativado. Procure o administrador.",403)
+        return jsonify({"cadastrado":True,"tipo":"E-mail",
+                        "documento":linha["email"],
+                        "email_confirmado":bool(linha["email_confirmado"])})
     try:
-        r = auth.existe_cadastro(corpo().get("documento"))
+        r=auth.existe_cadastro(identificador)
     except auth.ErroAuth as erro:
         return erro_auth(erro)
     if r["cadastrado"] and not r["ativo"]:
-        return erro_auth("Usuário desativado. Procure o administrador.", 403)
-    return jsonify({"cadastrado": r["cadastrado"], "tipo": r["tipo"],
-                    "email_confirmado": r["email_confirmado"],
-                    "documento": auth.mascarar(r["documento"])})
-
+        return erro_auth("Usuário desativado. Procure o administrador.",403)
+    return jsonify({"cadastrado":r["cadastrado"],"tipo":r["tipo"],
+                    "email_confirmado":r["email_confirmado"],
+                    "documento":auth.mascarar(r["documento"])})
 
 @app.post("/auth/entrar")
 def auth_entrar():
