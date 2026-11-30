@@ -183,7 +183,8 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
         return `<div class="pattern"><h4>${tipo} <span class="chip" style="margin-left:6px">${casos.length} ocorrência(s)</span></h4><p>${desc[tipo]}</p>
           ${mini(tipo)}
           <div style="font-size:12px;color:var(--ink-2);margin-top:10px;line-height:1.9">${casos.slice(0,4).map(texto).join("<br>") || "Nenhum caso no período."}
-          ${casos.length>4?`<br><span style="color:var(--ink-3)">+ ${casos.length-4} outros</span>`:""}</div>
+          ${casos.length>4?`<br><span style="color:var(--ink-3)">+ ${casos.length-4} outros</span>`:""}
+          ${tipo==="Cadeia de repasse"?'<div class="mt"><button class="btn ghost sm" type="button" data-animar="repasse">Ver animação da cadeia</button></div>':""}</div>
           <div class="chip-row" style="margin-top:10px"><span class="chip">Critério: ${esc(casos[0]?.criterio || "—")}</span></div></div>`;
       }).join("");
   }
