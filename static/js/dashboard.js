@@ -7,11 +7,12 @@ const el=id=>document.getElementById(id);
 export const dashboard = {
   render(){
     const d = estado.dados, tx = d.transacoes, sim = d.simulacao;
-    const emAnalise = d.contas.filter(c=>c.status==="Em análise"||c.status==="Alta relevância").length;
+    const emAnalise = d.contas.filter(c=>c.status==="Em análise").length;
+    const altaRelevancia = d.contas.filter(c=>c.status==="Alta relevância").length;
     el("dashKpis").innerHTML = `
       <div class="kpi"><h4>Transações analisadas</h4><div class="val">${tx.length}</div><div class="sub">${fmtBRL(d.dashboard.volume_total)} · ${sim.transacoes_simuladas} simulada(s)</div></div>
       <div class="kpi"><h4>Contas analisadas</h4><div class="val">${d.dashboard.total_contas}</div><div class="sub">${d.dashboard.total_arestas_dirigidas_distintas} conexões dirigidas distintas</div></div>
-      <div class="kpi warn"><h4>Contas em análise</h4><div class="val">${emAnalise}</div><div class="sub">score ≥ ${estado.limiares.analise} (limiar provisório)</div></div>
+      <div class="kpi warn"><h4>Contas em análise</h4><div class="val">${emAnalise}</div><div class="sub">score ≥ ${estado.limiares.analise} · ${altaRelevancia} em alta relevância</div></div>
       <div class="kpi"><h4>Comunidades identificadas</h4><div class="val">${d.dashboard.total_comunidades}</div><div class="sub">Louvain · modularidade ${fmtNum(d.dashboard.modularidade_louvain,3)}</div></div>`;
 
     // série diária real a partir das transações do período
