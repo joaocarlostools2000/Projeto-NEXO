@@ -21,6 +21,8 @@ class TestContratoGrafoFrontend(unittest.TestCase):
             'id="graph"', 'id="buscaConta"', 'id="grafoInfo"', 'id="minimapa"',
             'id="corPor"', 'id="paleta"', 'id="focoCom"', 'id="legenda"',
             'id="zIn"', 'id="zOut"', 'id="zFit"', 'id="periodStart"', 'id="periodEnd"', 'id="txMax"', 'id="txContaStatus"',
+            'id="txDataInicio"', 'id="txDataFim"', 'id="txContaAberta"', 'id="txRepasse"', 'id="txBanco"',
+            'id="simulationLabel"', 'id="animGrafo"', 'id="grafoCom"', 'id="casosBody"', 'id="contasResumo"',
         ):
             self.assertIn(seletor, self.html)
         self.assertIn("<canvas", self.html)
@@ -31,6 +33,9 @@ class TestContratoGrafoFrontend(unittest.TestCase):
         self.assertIn('if(grafo) return grafo;', self.rede)
         self.assertIn('import("../vendor/cytoscape/cytoscape.esm.min.mjs")', self.grafo)
         self.assertIn('container.cy = cy', self.grafo)
+        animacao = (RAIZ / "static" / "js" / "rede-animacao.js").read_text(encoding="utf-8")
+        self.assertIn('await import("../vendor/cytoscape/cytoscape.esm.min.mjs")', animacao)
+        self.assertIn('container.cy=cy', animacao)
 
     def test_paleta_formas_e_interacoes(self):
         for termo in ('daltonismo', 'ellipse', 'dragfree',
@@ -49,6 +54,8 @@ class TestContratoGrafoFrontend(unittest.TestCase):
         self.assertIn('import {criarImportacao}', extra)
         self.assertIn('import {criarConfiguracoesExtra}', extra)
         self.assertIn('import {criarSegurancaConta}', extra)
+        self.assertIn('import {criarAnimacaoRede}', extra)
+        self.assertIn('animacaoRede.init()', extra)
         self.assertIn('risco.carregar()', extra)
         self.assertIn('export function criarRisco', risco)
         self.assertIn('if(!pode("investigar"))', risco)
