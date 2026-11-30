@@ -302,19 +302,22 @@ assert adm.get("/api/resultados").status_code == 200
 assert adm2.get("/api/resultados").status_code == 401
 assert adm2.post("/auth/entrar", headers=H, json={"documento": CPF_ADMIN, "senha": "Senha123"}).status_code == 401
 
-# ---- 9. ativação segura do primeiro administrador em implantação sem administrador ativo
-with auth.conectar() as con:
-    con.execute("UPDATE usuarios SET cargo = 'visualizador' WHERE cargo = 'administrador'")
+# ---- 9. reivindicação segura do administrador proprietário, mesmo com outro admin ativo
 bootstrap_user = auth.cadastrar(gerar_cpf("987654320"), "Responsável NEXO", "bootstrap@nexo.test",
                                "Bootstrap123", "Bootstrap123", email_confirmado=True)
 bootstrap_client = cliente()
 assert bootstrap_client.post("/auth/entrar", headers=H, json={
     "documento": bootstrap_user["documento"], "senha": "Bootstrap123"
 }).status_code == 200
-with patch.dict(os.environ, {"NEXO_ADMIN_EMAIL": "bootstrap@nexo.test"}):
+with patch.dict(os.environ, {
+    "NEXO_ADMIN_EMAIL": "bootstrap@nexo.test",
+    "SMTP_HOST": "smtp.nexo.test", "SMTP_PORT": "587",
+    "SMTP_USER": "bootstrap@nexo.test", "SMTP_PASSWORD": "senha-app-teste"
+}):
     estado_bootstrap = bootstrap_client.get("/auth/estado-administracao").get_json()
     assert estado_bootstrap["bootstrap_disponivel"] and estado_bootstrap["email_configurado"]
-    assert estado_bootstrap["email_compativel"]
+    assert estado_bootstrap["email_compativel"] and estado_bootstrap["smtp_configurado"]
+    assert estado_bootstrap["administrador_ativo"] is True  # outro administrador já existe
     envio_codigo = bootstrap_client.post("/auth/solicitar-codigo-primeiro-administrador", headers=H, json={})
     assert envio_codigo.status_code == 200
     codigo_admin = re.search(r"código de segurança é: (\d{8})", enviados[-1][1]).group(1)
@@ -324,6 +327,9 @@ with patch.dict(os.environ, {"NEXO_ADMIN_EMAIL": "bootstrap@nexo.test"}):
     ativacao = bootstrap_client.post("/auth/ativar-primeiro-administrador", headers=H,
                                      json={"codigo": codigo_admin})
     assert ativacao.status_code == 200 and ativacao.get_json()["usuario"]["cargo"] == "administrador"
-    assert bootstrap_client.get("/auth/estado-administracao").get_json()["bootstrap_disponivel"] is False
+    estado_final = bootstrap_client.get("/auth/estado-administracao").get_json()
+    assert estado_final["bootstrap_disponivel"] is False
+    assert estado_final["administrador_atual"] is True
+    assert auth.buscar_por_id(admin["id"])["cargo"] == "administrador"  # admin anterior preservado
 
-print("TESTES OK: login, recuperação, permissões, auditoria, filtros de data e ativação segura do administrador.")
+print("TESTES OK: login, recuperação, permissões, auditoria, filtros de data e reivindicação segura do administrador proprietário.")

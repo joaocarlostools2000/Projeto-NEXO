@@ -145,7 +145,8 @@ const titulos = {
 function irPara(pagina, param){
   if(!titulos[pagina]) pagina = "dashboard";
   const perm = PERMISSAO_PAGINA[pagina];
-  if(perm && !pode(perm)){
+  const acessoProprietario = pagina === "usuarios" && !!estado.podeReivindicarAdmin;
+  if(perm && !pode(perm) && !acessoProprietario){
     ui.toast(`O cargo ${estado.usuario.cargo_nome} não tem acesso a esta tela.`, true);
     pagina = "dashboard";
   }
@@ -173,17 +174,35 @@ async function verificarEstadoAdministrador(){
   const painel=el("adminBootstrap");
   try{
     const r=await api("/auth/estado-administracao");
-    painel.hidden=!r.bootstrap_disponivel;
-    el("bootstrapAdminSolicitar").disabled=!(r.email_configurado && r.email_compativel);
+    estado.podeReivindicarAdmin=!!(r.bootstrap_disponivel && (!r.email_configurado || r.email_correspondente));
+    painel.hidden=!r.bootstrap_disponivel || !estado.podeReivindicarAdmin;
+    el("usuariosAdminConteudo").hidden=!pode("gerenciar_usuarios");
+    const botaoUsuarios=document.querySelector('#nav button[data-page="usuarios"]');
+    if(botaoUsuarios) botaoUsuarios.hidden=!pode("gerenciar_usuarios") && !estado.podeReivindicarAdmin;
+    el("navAdmin").hidden=!pode("gerenciar_usuarios") && !pode("ver_auditoria") && !estado.podeReivindicarAdmin;
+    el("bootstrapAdminSolicitar").disabled=!(r.email_configurado && r.email_compativel && r.smtp_configurado);
     el("bootstrapAdminCodigo").disabled=true;
     el("bootstrapAdminSubmit").disabled=true;
     el("adminBootstrapInfo").textContent=!r.email_configurado
-      ? "Não há administrador ativo, mas falta configurar NEXO_ADMIN_EMAIL na Square Cloud."
+      ? "Falta configurar NEXO_ADMIN_EMAIL na Square Cloud. Informe o Gmail que será o proprietário do NEXO."
       : !r.email_compativel
-        ? "Entre com a conta cujo e-mail confirmado corresponde ao Gmail administrativo configurado."
-        : "Não há administrador ativo. Solicite um código de uso único; ele será enviado ao e-mail de administração configurado.";
-    el("adminBootstrapHelp").textContent="O código é enviado somente ao e-mail do proprietário configurado em NEXO_ADMIN_EMAIL, vale por 10 minutos e só funciona nesta sessão.";
-  }catch(_){painel.hidden=true;}
+        ? (r.email_correspondente
+          ? "O Gmail proprietário corresponde à sua conta, mas ainda não foi confirmado. Confirme o endereço de e-mail antes de solicitar o código."
+          : "Entre com a conta cujo e-mail é exatamente o Gmail definido em NEXO_ADMIN_EMAIL.")
+        : !r.smtp_configurado
+          ? "O Gmail proprietário foi reconhecido, mas faltam variáveis SMTP. Confira SMTP_HOST, SMTP_PORT, SMTP_USER e SMTP_PASSWORD na Square Cloud."
+          : "Sua conta corresponde ao Gmail proprietário. Enviaremos um código de segurança para confirmar seu acesso de administrador.";
+    el("adminBootstrapHelp").textContent="O código vai para NEXO_ADMIN_EMAIL, expira em 10 minutos e só funciona na sessão que o solicitou. Esta ativação também funciona se já existir outro administrador.";
+  }catch(err){
+    estado.podeReivindicarAdmin=false;
+    painel.hidden=true;
+    el("usuariosAdminConteudo").hidden=!pode("gerenciar_usuarios");
+    const botaoUsuarios=document.querySelector('#nav button[data-page="usuarios"]');
+    if(botaoUsuarios) botaoUsuarios.hidden=!pode("gerenciar_usuarios");
+    el("navAdmin").hidden=!pode("gerenciar_usuarios") && !pode("ver_auditoria");
+    el("bootstrapAdminSolicitar").disabled=true;
+    el("adminBootstrapInfo").textContent="Não foi possível consultar o estado do acesso administrativo: "+err.message;
+  }
 }
 
 async function init(){
