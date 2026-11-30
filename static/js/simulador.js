@@ -129,6 +129,13 @@ export function criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara})
   function init(){
     if(ligado) return; ligado = true;
     el("simForm").addEventListener("submit", enviar);
+    el("simSalvar").addEventListener("click",async()=>{
+      try{
+        const nome="Simulação "+new Date().toLocaleString("pt-BR");
+        const r=await api("/api/cenarios",{method:"POST",body:JSON.stringify({nome})});
+        ui.toast("Cenário salvo: "+esc(r.nome));
+      }catch(err){ui.toast(esc(err.message),true);}
+    });
     ["simDe","simPara","simValor","simData","simHora","simTipo","simVezes","simIntervalo"].forEach(id=>{
       el(id).addEventListener("change",prever);
       el(id).addEventListener("blur",prever);
