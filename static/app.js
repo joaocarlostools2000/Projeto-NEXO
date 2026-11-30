@@ -174,16 +174,22 @@ async function verificarEstadoAdministrador(){
   try{
     const r=await api("/auth/estado-administracao");
     painel.hidden=!r.bootstrap_disponivel;
-    el("bootstrapAdminSolicitar").disabled=!(r.email_configurado && r.email_compativel);
+    el("bootstrapAdminSolicitar").disabled=!(r.email_configurado && r.email_compativel && r.smtp_configurado);
     el("bootstrapAdminCodigo").disabled=true;
     el("bootstrapAdminSubmit").disabled=true;
     el("adminBootstrapInfo").textContent=!r.email_configurado
-      ? "Não há administrador ativo, mas falta configurar NEXO_ADMIN_EMAIL na Square Cloud."
+      ? "Falta configurar NEXO_ADMIN_EMAIL na Square Cloud. Informe o Gmail que será o proprietário do NEXO."
       : !r.email_compativel
-        ? "Entre com a conta cujo e-mail confirmado corresponde ao Gmail administrativo configurado."
-        : "Não há administrador ativo. Solicite um código de uso único; ele será enviado ao e-mail de administração configurado.";
-    el("adminBootstrapHelp").textContent="O código é enviado somente ao e-mail do proprietário configurado em NEXO_ADMIN_EMAIL, vale por 10 minutos e só funciona nesta sessão.";
-  }catch(_){painel.hidden=true;}
+        ? "Para liberar o administrador, entre com a conta cujo e-mail confirmado é exatamente o Gmail definido em NEXO_ADMIN_EMAIL."
+        : !r.smtp_configurado
+          ? "O Gmail proprietário foi reconhecido, mas faltam variáveis SMTP. Confira SMTP_HOST, SMTP_PORT, SMTP_USER e SMTP_PASSWORD na Square Cloud."
+          : "Sua conta corresponde ao Gmail proprietário. Enviaremos um código de segurança para confirmar seu acesso de administrador.";
+    el("adminBootstrapHelp").textContent="O código vai para NEXO_ADMIN_EMAIL, expira em 10 minutos e só funciona na sessão que o solicitou. Esta ativação também funciona se já existir outro administrador.";
+  }catch(err){
+    painel.hidden=false;
+    el("bootstrapAdminSolicitar").disabled=true;
+    el("adminBootstrapInfo").textContent="Não foi possível consultar o estado do acesso administrativo: "+err.message;
+  }
 }
 
 async function init(){
