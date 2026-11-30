@@ -16,7 +16,7 @@ export function criarContas() {
       <div class="kpi alert"><h4>Alta relevância estrutural</h4><div class="val">${qtdAlta}</div><div class="sub"><button type="button" class="btn ghost sm" data-status="Alta relevância">Ver contas prioritárias</button></div></div>`;
 
     const lista = [...estado.dados.contas]
-      .filter(c => c.score>=minScore && c.degree>=minDeg && (!com||String(c.com)===com) && (!st||c.status===st))
+      .filter(c => c.score>=minScore && c.degree>=minDeg && (!com||String(c.com)===com) && (!estado.filtroComunidade||String(c.com)===String(estado.filtroComunidade)) && (!st||c.status===st))
       .sort((a,b)=>b.score-a.score);
 
     el("contasBody").innerHTML = lista.length ? lista.map(c=>`
