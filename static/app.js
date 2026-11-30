@@ -263,6 +263,7 @@ async function init(){
 
   try{
     await carregarUsuario();
+    await simulador.carregarRegras();
     await carregar();
     rotaAtual();
   } catch(err){
