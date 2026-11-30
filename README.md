@@ -31,7 +31,19 @@ use `iniciar.bat` ou `iniciar.sh`.
 1. **E-mail (confirmação de cadastro e recuperação de senha):** copie `config.exemplo.ini` para `config.ini` e preencha a seção `[smtp]`.
    Para Gmail use uma *senha de app* (https://myaccount.google.com/apppasswords). Teste com
    `python envio_email.py seu@email.com`.
-2. **Administrador inicial:** `python criar_admin.py` (pede CPF/CNPJ, nome, e-mail e senha).
+2. **Administrador inicial local:** `python criar_admin.py` (pede CPF/CNPJ, nome, e-mail e senha).
+
+### Primeiro administrador na Square Cloud
+
+Se a conta já foi criada como Visualizador e ainda não existe administrador ativo:
+
+1. No painel da Square Cloud, adicione a variável `NEXO_ADMIN_BOOTSTRAP_TOKEN` com um segredo aleatório de pelo menos 32 caracteres.
+2. Entre no NEXO com a conta que deverá ser a administradora. O painel de ativação inicial aparecerá se ainda não houver administrador ativo.
+3. Informe o mesmo segredo no painel e clique em **Ativar meu perfil de administrador**.
+4. Depois da ativação, remova `NEXO_ADMIN_BOOTSTRAP_TOKEN` das variáveis da Square Cloud. O código é de uso único e a ativação fica registrada no banco.
+5. Na tela **Usuários e cargos**, convide pessoas por e-mail e selecione Visualizador, Auditor, Analista ou Administrador. Também é possível alterar o cargo e desativar usuários existentes.
+
+A ativação inicial não promove automaticamente um usuário sem segredo: isso evita que alguém crie uma conta pública e obtenha privilégios administrativos. Se já existir um administrador ativo, ele deverá conceder os acessos pela tela de usuários.
 
 **Atalho:** dê dois cliques em `iniciar.bat` (Windows) ou execute `./iniciar.sh` (Linux/Mac).
 Depois abra **http://127.0.0.1:5000**.

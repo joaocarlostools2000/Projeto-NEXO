@@ -17,7 +17,7 @@ import db
 db.SQLITE = Path(tempfile.mkdtemp()) / "teste.db"
 import auth
 import app as servidor  # noqa: E402  (importa depois de trocar o banco)
-from app.server import BASE_CONTAS, google_oidc  # noqa: E402
+from app.server import BASE_CONTAS, BASE_TRANSACOES, google_oidc  # noqa: E402
 import app.server as server_mod  # noqa: E402
 import envio_email      # noqa: E402
 from banco import backup as modulo_backup  # noqa: E402
@@ -166,6 +166,13 @@ assert recorte.status_code == 200
 risco_recortado = adm.get("/api/risco?inicio=2026-11-01&fim=2026-11-30")
 assert risco_recortado.status_code == 200 and "contas" in risco_recortado.get_json()
 assert adm.get("/api/resultados?inicio=2026-11-01&fim=2026-11-30").status_code == 200
+data_disponivel = str(BASE_TRANSACOES[0]["data"])[:10]
+resultado_data = adm.get(f"/api/resultados?inicio={data_disponivel}&fim={data_disponivel}")
+assert resultado_data.status_code == 200
+resultado_data_json = resultado_data.get_json()
+assert resultado_data_json["simulacao"]["periodo_disponivel"]["inicio"] <= data_disponivel
+assert resultado_data_json["simulacao"]["periodo_disponivel"]["fim"] >= data_disponivel
+assert all(t["data"] == data_disponivel for t in resultado_data_json["transacoes"])
 assert adm.get("/api/transacoes?inicio=2026-12-31&fim=2026-01-01").status_code == 400
 origem = BASE_CONTAS[0]["id_conta"]
 destino = BASE_CONTAS[1]["id_conta"]
@@ -295,4 +302,23 @@ assert adm.get("/api/resultados").status_code == 200
 assert adm2.get("/api/resultados").status_code == 401
 assert adm2.post("/auth/entrar", headers=H, json={"documento": CPF_ADMIN, "senha": "Senha123"}).status_code == 401
 
-print("TESTES OK: login, recuperação, permissões, auditoria e invalidação de sessões.")
+# ---- 9. ativação segura do primeiro administrador em implantação sem administrador ativo
+with auth.conectar() as con:
+    con.execute("UPDATE usuarios SET cargo = 'visualizador' WHERE cargo = 'administrador'")
+bootstrap_user = auth.cadastrar(gerar_cpf("987654320"), "Responsável NEXO", "bootstrap@nexo.test",
+                               "Bootstrap123", "Bootstrap123", email_confirmado=True)
+bootstrap_client = cliente()
+assert bootstrap_client.post("/auth/entrar", headers=H, json={
+    "documento": bootstrap_user["documento"], "senha": "Bootstrap123"
+}).status_code == 200
+with patch.dict(os.environ, {"NEXO_ADMIN_BOOTSTRAP_TOKEN": "NEXO-CHAVE-SEGURA-DE-TESTE-32-CARACTERES"}):
+    estado_bootstrap = bootstrap_client.get("/auth/estado-administracao").get_json()
+    assert estado_bootstrap["bootstrap_disponivel"] and estado_bootstrap["token_configurado"]
+    assert bootstrap_client.post("/auth/ativar-primeiro-administrador", headers=H,
+                                 json={"token": "errado"}).status_code == 403
+    ativacao = bootstrap_client.post("/auth/ativar-primeiro-administrador", headers=H,
+                                     json={"token": "NEXO-CHAVE-SEGURA-DE-TESTE-32-CARACTERES"})
+    assert ativacao.status_code == 200 and ativacao.get_json()["usuario"]["cargo"] == "administrador"
+    assert bootstrap_client.get("/auth/estado-administracao").get_json()["bootstrap_disponivel"] is False
+
+print("TESTES OK: login, recuperação, permissões, auditoria, filtros de data e ativação segura do administrador.")

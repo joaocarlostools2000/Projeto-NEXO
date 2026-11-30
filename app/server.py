@@ -516,6 +516,52 @@ def auth_eu():
                     "permissoes": {p: sorted(c) for p, c in auth.PERMISSOES.items()}})
 
 
+@app.get("/auth/estado-administracao")
+@exige("consultar")
+def auth_estado_administracao():
+    with db.conectar() as c:
+        bootstrap_usado = c.execute(
+            "SELECT id FROM auditoria WHERE evento = ? LIMIT 1",
+            ("admin_bootstrap_concluido",)
+        ).fetchone() is not None
+    administrador_ativo = auth.contar_administradores_ativos() > 0
+    disponivel = not administrador_ativo and not bootstrap_usado
+    token = os.environ.get("NEXO_ADMIN_BOOTSTRAP_TOKEN", "").strip()
+    return jsonify({
+        "administrador_ativo": administrador_ativo,
+        "bootstrap_disponivel": disponivel,
+        "token_configurado": len(token) >= 32,
+    })
+
+
+@app.post("/auth/ativar-primeiro-administrador")
+@exige("consultar")
+def auth_ativar_primeiro_administrador():
+    configurado = os.environ.get("NEXO_ADMIN_BOOTSTRAP_TOKEN", "").strip()
+    if len(configurado) < 32:
+        return erro_auth("O código de ativação ainda não foi configurado no ambiente.", 503)
+    recebido = str(corpo().get("token") or "")
+    if not secrets.compare_digest(configurado, recebido):
+        auth.registrar("admin_bootstrap_negado", None, "Código de ativação inválido", request.remote_addr)
+        return erro_auth("Código de ativação inválido.", 403)
+    eu = usuario_atual()
+    if eu is None:
+        return erro_auth("Faça login novamente.", 401)
+    with trava:
+        with db.conectar() as c:
+            bootstrap_usado = c.execute(
+                "SELECT id FROM auditoria WHERE evento = ? LIMIT 1",
+                ("admin_bootstrap_concluido",)
+            ).fetchone() is not None
+        if bootstrap_usado or auth.contar_administradores_ativos() > 0:
+            return erro_auth("A ativação inicial já foi utilizada ou já existe um administrador ativo.", 409)
+        usuario = auth.alterar_usuario(eu["id"], cargo="administrador", ativo=True,
+                                       por="ativação inicial protegida")
+        auth.registrar("admin_bootstrap_concluido", usuario["documento"],
+                       "Primeiro administrador ativado por código de uso único", request.remote_addr)
+    return jsonify({"usuario": usuario, "mensagem": "Perfil de administrador ativado."})
+
+
 # ---------------------------------------------------------------- administração
 
 @app.get("/api/usuarios")
@@ -860,6 +906,12 @@ def api_resultados():
                     "limiares": {"analise": main.LIMIAR_ANALISE, "alta": main.LIMIAR_ALTA},
                 }
             dados["simulacao"]["atualizado_em"] = datetime.now().astimezone().isoformat(timespec="seconds")
+            datas_disponiveis = [date.fromisoformat(str(t["data"])[:10]) for t in [*BASE_TRANSACOES, *simuladas]]
+            dados["simulacao"]["periodo_disponivel"] = {
+                "inicio": min(datas_disponiveis).isoformat() if datas_disponiveis else None,
+                "fim": max(datas_disponiveis).isoformat() if datas_disponiveis else None,
+                "total_transacoes": len(BASE_TRANSACOES) + len(simuladas),
+            }
             dados["risco"] = avaliar_risco(dados, parametros_risco)
             simuladas = simuladas_usuario()
             instituicoes = atribuir_instituicoes(BASE_CONTAS, [

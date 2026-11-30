@@ -50,6 +50,17 @@ async function carregar(){
   if(estado.filtroFim) params.set("fim", estado.filtroFim);
   const dados = await api(`/api/resultados?${params.toString()}`);
   estado.dados = dados;
+  const faixa = dados.simulacao?.periodo_disponivel;
+  if (faixa && el("dateRangeInfo")) {
+    el("dateRangeInfo").textContent = `Base: ${fmtData(faixa.inicio)} a ${fmtData(faixa.fim)} · ${faixa.total_transacoes} transações`;
+  }
+  const semTransacoesNoPeriodo = !!(estado.filtroInicio || estado.filtroFim) && dados.transacoes.length === 0;
+  if (el("dateFilterMessage")) {
+    el("dateFilterMessage").hidden = !semTransacoesNoPeriodo;
+    el("dateFilterMessage").textContent = semTransacoesNoPeriodo
+      ? `Nenhuma transação encontrada no intervalo selecionado. A base carregada contém dados de ${faixa ? fmtData(faixa.inicio)+" a "+fmtData(faixa.fim) : "outro período"}. Ajuste as datas ou importe uma base que cubra o período desejado.`
+      : "";
+  }
   estado.matrizes = null;
   estado.espectral = dados.espectral;
   estado.porId = Object.fromEntries(dados.contas.map(c=>[c.id,c]));
@@ -158,6 +169,23 @@ function rotaAtual(){
   irPara(pagina || "dashboard", param);
 }
 
+async function verificarEstadoAdministrador(){
+  const painel=el("adminBootstrap");
+  try{
+    const r=await api("/auth/estado-administracao");
+    painel.hidden=!r.bootstrap_disponivel;
+    if(r.bootstrap_disponivel && !r.token_configurado){
+      el("adminBootstrapInfo").textContent="Não há administrador ativo, mas falta configurar o código de ativação no ambiente da Square Cloud.";
+      el("bootstrapAdminToken").disabled=true;
+      el("bootstrapAdminSubmit").disabled=true;
+    }else{
+      el("adminBootstrapInfo").textContent="Não há administrador ativo. Use o código de ativação configurado no ambiente para transformar sua conta atual no primeiro administrador.";
+      el("bootstrapAdminToken").disabled=false;
+      el("bootstrapAdminSubmit").disabled=false;
+    }
+  }catch(_){painel.hidden=true;}
+}
+
 async function init(){
   el("overlay").addEventListener("click", e => { if(e.target.id==="overlay") ui.closeModal(); });
   document.addEventListener("keydown", e => { if(e.key==="Escape"){ ui.closeModal(); ui.closeDrawer(); } });
@@ -261,11 +289,27 @@ async function init(){
     await api("/auth/sair", {method:"POST"}).catch(()=>{});
     location.href = "/login";
   });
+  el("formBootstrapAdmin").addEventListener("submit", async e=>{
+    e.preventDefault();
+    const botao=el("bootstrapAdminSubmit"), erro=el("adminBootstrapError");
+    botao.disabled=true;erro.textContent="";
+    try{
+      await api("/auth/ativar-primeiro-administrador",{method:"POST",body:JSON.stringify({token:el("bootstrapAdminToken").value})});
+      el("bootstrapAdminToken").value="";
+      await carregarUsuario();
+      await verificarEstadoAdministrador();
+      await usuarios.carregar();
+      await auditoria.carregar();
+      ui.toast("Perfil de Administrador ativado com sucesso.");
+    }catch(err){erro.textContent=err.message;}
+    finally{botao.disabled=false;}
+  });
   usuarios.init(); auditoria.init();
   el("menuToggle").addEventListener("click", ()=> el("sidebar").classList.toggle("open"));
 
   try{
     await carregarUsuario();
+    await verificarEstadoAdministrador();
     await simulador.carregarRegras();
     await carregar();
     rotaAtual();

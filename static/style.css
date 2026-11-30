@@ -283,3 +283,19 @@ body.sem-simular [data-simular], body.sem-exportar a[href^="/api/exportar"]{disp
 
 /* Estados de pré-validação, importação e ações didáticas */
 .previa-datas{margin-top:6px}.previa-regras li{margin:4px 0}.previa-regras li.bloqueio{color:var(--red);font-weight:700}.imp-ok{color:var(--green);font-weight:700}.pattern-actions{margin:10px 0 0;padding-left:18px}.pattern-actions li{margin:0}
+
+/* Intervalo de datas: compacto, alinhado e consistente com os demais campos */
+.period-controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap;min-width:0}
+.date-range-control{display:flex;align-items:center;gap:7px;padding:5px 9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-height:38px}
+.date-range-control label{font-size:10.5px;color:var(--ink-3);font-weight:600}
+.date-range-separator{font-size:11px;color:var(--ink-3)}
+input[type=date]{font-family:inherit;font-size:12px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 9px;min-height:35px;min-width:0}
+.date-range-control input[type=date]{border:0;background:transparent;padding:3px 1px;min-height:26px;width:132px}
+.date-range-info{display:block;flex-basis:100%;font-size:10.5px;color:var(--ink-3);margin-top:-4px}
+.date-filter-message{margin:12px 0;padding:10px 14px}
+.admin-bootstrap{margin-bottom:16px;border-color:var(--amber)}
+.admin-bootstrap h3{margin:0 0 6px;font-size:15px}
+.admin-bootstrap p{font-size:12.5px;color:var(--ink-2)}
+.admin-bootstrap .field{min-width:min(100%,320px)}
+.admin-bootstrap input{min-width:280px}
+@media(max-width:760px){.period-controls{width:100%}.date-range-control{width:100%;justify-content:space-between}.date-range-control input[type=date]{width:42%}.date-range-info{margin-top:0}.admin-bootstrap input{min-width:0;width:100%}}
