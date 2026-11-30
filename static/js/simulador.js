@@ -120,7 +120,7 @@ export function criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara,p
     painel.className="note";painel.textContent="Validando transação e regras bancárias…";
     try{
       const r=await api("/api/transacoes/validar",{method:"POST",body:JSON.stringify({
-        de:el("simDe").value,para:el("simPara").value,valor:el("simValor").value,
+        de:el("simDe").value,para:el("simPara").value,valor:valorEmReais(el("simValor").value),
         data:el("simData").value,hora:el("simHora").value,tipo:el("simTipo").value,repetir
       })});
       const itens=r.previsoes||[];
