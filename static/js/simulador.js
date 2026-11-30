@@ -5,6 +5,14 @@ import {esc,fmtData,fmtNum,fmtBRL,pill} from "./core.js";
 export function criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara,pode,esc}) {
   const el=id=>document.getElementById(id);
   let ligado = false, verTodas = false;
+  const valorEmReais = valor => {
+    const digitos=String(valor||"").replace(/\D/g,"");
+    return digitos ? (Number(digitos)/100).toFixed(2) : "";
+  };
+  const formatarBRLInput = valor => {
+    const reais=valorEmReais(valor);
+    return reais ? Number(reais).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}) : "";
+  };
 
   function render(){
     const d = estado.dados, sim = d.simulacao;
@@ -58,7 +66,7 @@ export function criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara,p
 
   async function enviar(e){
     e.preventDefault();
-    const corpo = {de:el("simDe").value, para:el("simPara").value, valor:el("simValor").value,
+    const corpo = {de:el("simDe").value, para:el("simPara").value, valor:valorEmReais(el("simValor").value),
                    data:el("simData").value, hora:el("simHora").value, tipo:el("simTipo").value,
                    repetir:{vezes:Number(el("simVezes").value||1),a_cada_dias:Number(el("simIntervalo").value||1)}};
     if(corpo.de===corpo.para){ ui.toast("Origem e destino precisam ser contas diferentes.", true); return; }
@@ -81,7 +89,7 @@ export function criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara,p
     const de = ids[Math.floor(Math.random()*ids.length)];
     let para; do { para = ids[Math.floor(Math.random()*ids.length)]; } while(para===de);
     el("simDe").value = de; el("simPara").value = para;
-    el("simValor").value = (500 + Math.random()*29500).toFixed(2);
+    el("simValor").value = formatarBRLInput((500 + Math.random()*29500).toFixed(2));
     el("simData").value = estado.dados.simulacao.data_referencia;
     el("simHora").value = `${String(Math.floor(Math.random()*24)).padStart(2,"0")}:${String(Math.floor(Math.random()*60)).padStart(2,"0")}`;
     const tipos = estado.dados.simulacao.tipos_transacao;
@@ -151,6 +159,10 @@ export function criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara,p
       finally{campo.disabled=false;}
     });
     el("simForm").addEventListener("submit", enviar);
+    el("simValor").addEventListener("input",e=>{
+      const valor=formatarBRLInput(e.target.value);
+      e.target.value=valor;
+    });
     el("simSalvar").addEventListener("click",async()=>{
       try{
         const nome="Simulação "+new Date().toLocaleString("pt-BR");
