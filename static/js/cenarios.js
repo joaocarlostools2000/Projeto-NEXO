@@ -46,6 +46,7 @@ async function compararCenarios(){
     const x=r.comparacao,s=r.resumo;
     $("cmpResultado").innerHTML='<div class="grid g4"><div class="kpi"><h4>Contas comparadas</h4><div class="val">'+x.contas_comparadas+'</div></div><div class="kpi"><h4>Variação de transações</h4><div class="val">'+x.delta_transacoes+'</div></div><div class="kpi"><h4>Variação de volume</h4><div class="val">'+fmtBRL(x.delta_volume)+'</div></div><div class="kpi"><h4>Scores alterados</h4><div class="val">'+s.contas_com_score_alterado+'</div></div></div><p class="note mt">Comunidades correspondidas pela sobreposição de membros. Os números do Louvain não são identidades permanentes.</p>';
     $("cmpTabela").innerHTML=x.mudancas_contas.map(c=>'<tr data-cmp-conta="'+esc(c.conta)+'" class="clickable"><td class="mono-id">'+esc(c.conta)+'</td><td>'+(c.score_a??"—")+'</td><td>'+(c.score_b??"—")+'</td><td>'+(c.delta_score??"—")+'</td><td>'+(c.ranking_a??"—")+'</td><td>'+(c.ranking_b??"—")+'</td><td>'+esc(c.status_a||"—")+'</td><td>'+esc(c.status_b||"—")+'</td></tr>').join("");
+    grafoA?.destruir();grafoB?.destruir();grafoA=null;grafoB=null;
     $("cmpGrafoA").innerHTML='<h4>Análise A · '+esc(a)+'</h4><div id="cmpGrafoACanvas" class="compare-graph" role="img" aria-label="Grafo da análise A"></div>';
     $("cmpGrafoB").innerHTML='<h4>Análise B · '+esc(b)+'</h4><div id="cmpGrafoBCanvas" class="compare-graph" role="img" aria-label="Grafo da análise B"></div>';
     grafoA=await atualizarGrafo("cmpGrafoACanvas",grafoA,estadoGrafoA,r.grafo_a);
