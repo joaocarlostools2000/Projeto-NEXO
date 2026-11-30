@@ -169,7 +169,7 @@ function rotaAtual(){
   irPara(pagina || "dashboard", param);
 }
 
-async async function verificarEstadoAdministrador(){
+async function verificarEstadoAdministrador(){
   const painel=el("adminBootstrap");
   try{
     const r=await api("/auth/estado-administracao");
