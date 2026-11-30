@@ -1,7 +1,7 @@
 /* NEXO — módulo de relatórios da interface. */
-export function criarRelatorios({el, estado, fmtNum, fmtBRL, esc, pill, ui}) {
+export function criarRelatorios({el, estado, fmtNum, fmtBRL, esc, pill, ui, api}) {
 
-  function conteudo(i){
+  async function conteudo(i){
     const d = estado.dados, n = d.contas.length, m = d.rede.arestas.length;
     if(i===0) return `<dl class="kv"><dt>Nós</dt><dd>${n}</dd><dt>Conexões dirigidas</dt><dd>${m}</dd><dt>Transações</dt><dd>${d.transacoes.length}</dd>
       <dt>Densidade</dt><dd>${fmtNum(m/(n*(n-1)),4)}</dd><dt>Comunidades</dt><dd>${d.dashboard.total_comunidades}</dd>
@@ -14,12 +14,20 @@ export function criarRelatorios({el, estado, fmtNum, fmtBRL, esc, pill, ui}) {
       <dt>Pesos</dt><dd>${Object.entries(d.parametros.pesos_score).map(([k,v])=>`${k} ${v}`).join(" · ")}</dd>
       <dt>Limiares</dt><dd>em análise ${d.parametros.limiares_ilustrativos.em_analise} · alta ${d.parametros.limiares_ilustrativos.alta_relevancia}</dd></dl>`;
     if(i===3){
-      const M = d.matrizes, ok = b => b ? "✔ confere" : "✖ diverge";
+      let M=estado.matrizes,e=estado.espectral;
+      if(!M){
+        const params=new URLSearchParams({dias:String(estado.periodo)});
+        if(estado.filtroInicio)params.set("inicio",estado.filtroInicio);
+        if(estado.filtroFim)params.set("fim",estado.filtroFim);
+        const resposta=await api("/api/matrizes?"+params.toString());
+        M=resposta.matrizes;e=resposta.espectral;estado.matrizes=M;estado.espectral=e;
+      }
+      const ok = b => b ? "✔ confere" : "✖ diverge";
       const Lok = M.L.every((l,a)=>l.every((v,b)=>v===M.D[a][b]-M.A[a][b]));
       const Ls0 = M.L_simetrica.every(l=>Math.abs(l.reduce((x,y)=>x+y,0))<1e-9);
       const sim = M.L_simetrica.every((l,a)=>l.every((v,b)=>v===M.L_simetrica[b][a]));
       const qtd = d.rede.arestas.reduce((a,e)=>a+e.quantidade,0)===d.transacoes.length;
-      const zeros = d.espectral.autovalores.filter(v=>v<1e-8).length===d.espectral.componentes_conexas;
+      const zeros = e.autovalores.filter(v=>v<1e-8).length===e.componentes_conexas;
       const com = d.comunidades.reduce((a,c)=>a+c.quantidade_contas,0)===n;
       return `<table><tbody>
         <tr><td>L = D − A</td><td>${ok(Lok)}</td></tr>
@@ -50,9 +58,10 @@ export function criarRelatorios({el, estado, fmtNum, fmtBRL, esc, pill, ui}) {
         <p style="margin:0 0 14px;font-size:12.5px;color:var(--ink-2)">${desc}</p>
         <button class="btn ghost sm" data-rel="${i}">Visualizar</button>
       </div></div>`).join("");
-    el("reportGrid").addEventListener("click", e=>{
+    el("reportGrid").addEventListener("click", async e=>{
       const b = e.target.closest("button[data-rel]"); if(!b) return;
-      ui.modal(itens[+b.dataset.rel][0], conteudo(+b.dataset.rel));
+      try{ui.modal(itens[+b.dataset.rel][0], await conteudo(+b.dataset.rel));}
+      catch(err){ui.toast(esc(err.message),true);}
     });
     el("relExportar").addEventListener("click", e=>{
       const b=e.target.closest("button[data-formato]"); if(!b) return;
