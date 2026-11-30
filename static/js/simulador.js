@@ -2,7 +2,7 @@
 import {estado} from "./state.js";
 import {esc,fmtData,fmtNum,fmtBRL,pill} from "./core.js";
 
-export function criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara}) {
+export function criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara,pode,esc}) {
   const el=id=>document.getElementById(id);
   let ligado = false, verTodas = false;
 
@@ -126,8 +126,31 @@ export function criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara})
     }catch(err){painel.className="note warn";painel.textContent=err.message;}
   }
 
+  async function carregarRegras(){
+    const card=el("simRegrasCard");
+    if(!card)return;
+    if(!pode?.("administrar_regras")){card.hidden=true;return;}
+    try{
+      const r=await api("/api/modalidades");
+      el("simRegras").innerHTML=Object.entries(r.regras).map(([id,regra])=>
+        '<tr><td><strong>'+esc(id)+'</strong></td><td>'+esc(regra.descricao)+'</td><td><select data-regra="'+esc(id)+'"><option value="bloquear" '+(regra.acao==="bloquear"?"selected":"")+'>Bloquear</option><option value="alertar" '+(regra.acao==="alertar"?"selected":"")+'>Alertar</option><option value="desligada" '+(regra.acao==="desligada"?"selected":"")+'>Desligada</option></select></td></tr>'
+      ).join("");
+    }catch(err){el("simRegras").innerHTML='<tr><td colspan="3">'+esc(err.message)+'</td></tr>';}
+  }
+
   function init(){
     if(ligado) return; ligado = true;
+    carregarRegras();
+    el("simRegras").addEventListener("change",async e=>{
+      const campo=e.target.closest("select[data-regra]");if(!campo)return;
+      campo.disabled=true;
+      try{
+        await api("/api/modalidades/"+encodeURIComponent(campo.dataset.regra),{method:"POST",body:JSON.stringify({acao:campo.value})});
+        ui.toast("Regra bancária atualizada.");
+        prever();
+      }catch(err){ui.toast(esc(err.message),true);carregarRegras();}
+      finally{campo.disabled=false;}
+    });
     el("simForm").addEventListener("submit", enviar);
     el("simSalvar").addEventListener("click",async()=>{
       try{
