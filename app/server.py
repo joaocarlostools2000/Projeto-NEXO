@@ -1107,7 +1107,16 @@ def api_comparar():
     except (ValueError, KeyError) as erro:
         return erro_auth(erro, 400)
     comparacao = comparar(dados_a, dados_b)
+    def pacote_grafo(dados):
+        return {
+            "contas": dados.get("contas", []),
+            "transacoes": dados.get("transacoes", []),
+            "rede": dados.get("rede", {"arestas": []}),
+            "comunidades": dados.get("comunidades", []),
+            "risco": dados.get("risco", {}),
+        }
     return jsonify({"comparacao": comparacao, "resumo": compacto(comparacao),
+                    "grafo_a": pacote_grafo(dados_a), "grafo_b": pacote_grafo(dados_b),
                     "cenarios": {"a": cenario_a, "b": cenario_b}})
 
 
