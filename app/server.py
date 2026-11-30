@@ -841,8 +841,12 @@ def api_resultados():
 @app.get("/api/matrizes")
 @exige("consultar")
 def api_matrizes():
-    with trava:
-        dados = resultados(dias_param())
+    filtros = any(request.args.get(k) for k in ("inicio", "fim", "start", "end", "tipos", "types", "min", "max", "valor_min", "valor_max"))
+    try:
+        with trava:
+            dados = resultados_com_filtros(request.args) if filtros else resultados(dias_param())
+    except ValueError as erro:
+        return erro_auth(erro, 400)
     return jsonify({"matrizes": dados["matrizes"],
                     "espectral": dados["espectral"],
                     "ordem_contas": dados["matrizes"]["ordem_contas"]})
