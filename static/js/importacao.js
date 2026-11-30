@@ -42,14 +42,14 @@ async function previsualizar(){
     const body=await response.json().catch(()=>({}));
     if(response.status===401){location.href="/login";return;}
     if(!response.ok&&response.status!==422)throw new Error(body.erro||"Falha ao gerar prévia.");
-    previa=body;nomeArquivo=file.name;renderPrevia();
+    previa=body;nomeArquivo=$("impNome").value.trim()||file.name;renderPrevia();
   }catch(e){ui.toast(esc(e.message),true);}
 }
 async function confirmarImportacao(){
   if(!previa||!previa.valido||!$("impAceite").checked)return;
   try{
     const r=await api("/api/importacao/confirmar",{method:"POST",body:JSON.stringify({aceite:true,nome_arquivo:nomeArquivo,contas:previa.contas,transacoes:previa.transacoes})});
-    previa=null;$("impArquivo").value="";$("impAceite").checked=false;$("impEnviar").disabled=true;
+    previa=null;$("impArquivo").value="";$("impNome").value="";$("impAceite").checked=false;$("impEnviar").disabled=true;
     await carregarBase();await carregar();
     ui.toast("Base substituída: "+r.contas+" contas e "+r.transacoes+" transações.");
   }catch(e){ui.toast(esc(e.message),true);}
