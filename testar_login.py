@@ -266,7 +266,7 @@ aceite = convidado_client.post("/auth/convite/aceitar", headers=H, json={
 })
 assert aceite.status_code == 201 and aceite.get_json()["usuario"]["cargo"] == "auditor"
 assert adm.post("/auth/convite/aceitar", headers=H, json={
-    "token": token_convite, "email": "convidado@nexo.test",
+    "codigo": codigo_convite, "email": "convidado@nexo.test",
     "documento": gerar_cpf("123123123"), "nome": "Outro Convidado",
     "senha": "Auditor123", "confirmacao": "Auditor123"
 }).status_code == 400
