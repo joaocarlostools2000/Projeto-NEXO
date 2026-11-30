@@ -61,14 +61,19 @@ export async function criarGrafo(container, {estado, aoSelecionar, aoSobrevoar, 
     if(corPor==="papel") return corPapel(n.titular);
     return corStatus(n.status);
   }
-  function formaNo(_n) { return "ellipse"; }
+  // Formas diferentes tornam comunidades distinguíveis mesmo sem depender apenas da cor.
+  const FORMAS_COMUNIDADE = ["ellipse","round-rectangle","diamond","triangle","hexagon","pentagon","star","octagon","tag","vee"];
+  function formaNo(n) {
+    const indice = Math.max(0, (Number(n.com) || 1) - 1) % FORMAS_COMUNIDADE.length;
+    return FORMAS_COMUNIDADE[indice];
+  }
   function elementos() {
     const d=estado.dados;
     const simuladas=new Set(d.transacoes.filter(t=>t.simulada).map(t=>t.de+">"+t.para));
     const nos=d.contas.map(c=>({
       group:"nodes",
       data:{
-        id:String(c.id), conta:String(c.id), rotulo:rotulos?String(c.degree):"",
+        id:String(c.id), conta:String(c.id), rotulo:rotulos?String(c.id):"",
         grau:c.degree, score:c.score, status:c.status, com:c.com, titular:c.titular,
         entrada:c.entrada, saida:c.saida, flow:c.flow, betw:c.betw, close:c.close,
         cor:corNo(c), forma:formaNo(c), tamanho:Math.max(22,Math.min(42,18+(c.degree||0)*1.4)),
@@ -108,7 +113,7 @@ export async function criarGrafo(container, {estado, aoSelecionar, aoSobrevoar, 
   function aplicarVisual() {
     cy.nodes().forEach(n=>{
       const d=n.data(), cor=corNo(d);
-      n.style({"background-color":cor,"text-outline-color":cor,"shape":formaNo(d),"label":rotulos?String(d.grau):""});
+      n.style({"background-color":cor,"text-outline-color":cor,"shape":formaNo(d),"label":rotulos?String(d.conta):""});
       const foco=!focoCom || String(d.com)===String(focoCom);
       n.toggleClass("apagado",!foco);
     });
