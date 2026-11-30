@@ -20,7 +20,7 @@ class TestContratoGrafoFrontend(unittest.TestCase):
         for seletor in (
             'id="graph"', 'id="buscaConta"', 'id="grafoInfo"', 'id="minimapa"',
             'id="corPor"', 'id="paleta"', 'id="focoCom"', 'id="legenda"',
-            'id="zIn"', 'id="zOut"', 'id="zFit"',
+            'id="zIn"', 'id="zOut"', 'id="zFit"', 'id="periodStart"', 'id="periodEnd"', 'id="txMax"', 'id="txContaStatus"',
         ):
             self.assertIn(seletor, self.html)
         self.assertIn("<canvas", self.html)
