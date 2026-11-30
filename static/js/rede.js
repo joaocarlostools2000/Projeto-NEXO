@@ -179,7 +179,10 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
   async function matrizes(){
     if(!estado.matrizes){
       try{
-        const resposta = await api("/api/matrizes?dias=" + estado.periodo);
+        const params=new URLSearchParams({dias:String(estado.periodo)});
+        if(estado.filtroInicio)params.set("inicio",estado.filtroInicio);
+        if(estado.filtroFim)params.set("fim",estado.filtroFim);
+        const resposta = await api("/api/matrizes?"+params.toString());
         estado.matrizes = resposta.matrizes;
         estado.espectral = resposta.espectral;
       }catch(erro){ ui.toast(esc(erro.message), true); return; }
