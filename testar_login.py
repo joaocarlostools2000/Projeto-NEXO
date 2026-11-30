@@ -174,6 +174,26 @@ validacao = adm.post("/api/transacoes/validar", headers=H, json={
     "data": "2026-11-02", "hora": "10:30", "tipo": "PIX"
 })
 assert validacao.status_code == 200 and validacao.get_json()["valida"] is True
+validacao_repetida = adm.post("/api/transacoes/validar", headers=H, json={
+    "de": origem, "para": destino, "valor": "25.50",
+    "data": "2026-11-02", "hora": "10:30", "tipo": "PIX",
+    "repetir": {"vezes": 3, "a_cada_dias": 2}
+})
+assert validacao_repetida.status_code == 200
+assert len(validacao_repetida.get_json()["previsoes"]) == 3
+repetidas = adm.post("/api/transacoes", headers=H, json={
+    "de": origem, "para": destino, "valor": "25.50",
+    "data": "2026-11-02", "hora": "10:30", "tipo": "PIX",
+    "repetir": {"vezes": 3, "a_cada_dias": 2}
+})
+assert repetidas.status_code == 201 and repetidas.get_json()["quantidade"] == 3
+for tx in repetidas.get_json()["transacoes"]:
+    assert adm.delete("/api/transacoes/" + tx["id_transacao"], headers=H).status_code == 200
+cenario_salvo = adm.post("/api/cenarios", headers=H, json={"nome":"Teste de comparação"})
+assert cenario_salvo.status_code == 201
+cenario_id = cenario_salvo.get_json()["id"]
+assert adm.get(f"/api/comparar?a=cenario:{cenario_id}&b=cenario:{cenario_id}:base").status_code == 200
+assert adm.get("/api/comparar?a=recorte:2026-08-01:2026-09-15&b=rascunho").status_code == 200
 csv_importacao = ("id_transacao,conta_origem,conta_destino,valor,data,hora,tipo_transacao\n"
                   "I001,origem,destino,250.00,2026-11-02,10:30,PIX\n").encode()
 upload = adm.post("/api/importacao/previa", headers=H,
