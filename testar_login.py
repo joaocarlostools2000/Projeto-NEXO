@@ -250,17 +250,17 @@ convite = adm.post("/api/convites", headers=H, json={
 })
 assert convite.status_code == 201
 texto_convite = enviados[-1][1]
-token_convite = re.search(r"token=([\w-]+)", texto_convite).group(1)
-consulta_convite = adm.get(f"/auth/convite?token={token_convite}")
+codigo_convite = re.search(r"código de acesso é: (\d{8})", texto_convite).group(1)
+consulta_convite = adm.get(f"/auth/convite?email=convidado@nexo.test&codigo={codigo_convite}")
 assert consulta_convite.status_code == 200 and consulta_convite.get_json()["cargo"] == "auditor"
 convidado_client = cliente()
 assert convidado_client.post("/auth/convite/aceitar", headers=H, json={
-    "token": token_convite, "email": "email-errado@nexo.test",
+    "codigo": codigo_convite, "email": "email-errado@nexo.test",
     "documento": gerar_cpf("987654321"), "nome": "Tentativa Inválida",
     "senha": "Auditor123", "confirmacao": "Auditor123"
 }).status_code == 400
 aceite = convidado_client.post("/auth/convite/aceitar", headers=H, json={
-    "token": token_convite, "email": "convidado@nexo.test",
+    "codigo": codigo_convite, "email": "convidado@nexo.test",
     "documento": gerar_cpf("987654321"), "nome": "Convidado Auditor",
     "senha": "Auditor123", "confirmacao": "Auditor123"
 })
