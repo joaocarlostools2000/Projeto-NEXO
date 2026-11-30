@@ -139,7 +139,7 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
     const d = estado.dados;
     el("comNota").innerHTML = `Comunidades obtidas pelo <strong>algoritmo de Louvain</strong> (NetworkX, grafo não direcionado, peso = número de transferências, semente 42). Modularidade: <strong>${fmtNum(d.dashboard.modularidade_louvain,3)}</strong>. O resultado pode diferir das comunidades planejadas na planilha.`;
     el("comunidadesGrid").innerHTML = d.comunidades.map(g=>`
-      <div class="card" style="border-top:3px solid ${corCom(g.id)}"><div class="card-head"><div><h3>Comunidade ${g.id}</h3><p>${g.contas.join(" · ")}</p></div></div>
+      <div class="card" style="border-top:3px solid ${corCom(g.id)}"><div class="card-head"><div><h3>Comunidade ${g.id}</h3><p>${g.contas.join(" · ")}</p></div><button class="btn ghost sm" type="button" data-comunidade="${g.id}">Abrir comunidade</button></div>
         <div class="card-body"><dl class="kv" style="grid-template-columns:160px 1fr;font-size:12.5px">
           <dt>Contas</dt><dd>${g.quantidade_contas}</dd>
           <dt>Transações incidentes</dt><dd>${g.quantidade_transacoes_incidentes} (${g.quantidade_transacoes_internas} internas)</dd>
