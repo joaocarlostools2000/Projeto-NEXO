@@ -303,6 +303,17 @@ def aplicacao():
     return render_template("index.html")
 
 
+@app.get("/cadastro")
+def pagina_cadastro():
+    if usuario_atual() is not None:
+        return redirect(url_for("aplicacao"))
+    try:
+        google_disponivel = bool(google_oidc.configuracao(PASTA))
+    except google_oidc.GoogleOIDCError:
+        google_disponivel = False
+    return render_template("login.html", google_disponivel=google_disponivel)
+
+
 @app.get("/login")
 def pagina_login():
     if usuario_atual() is not None:
@@ -343,7 +354,7 @@ def auth_verificar():
 def auth_entrar():
     dados = corpo()
     try:
-        usuario = auth.autenticar(dados.get("documento"), dados.get("senha"), request.remote_addr)
+        usuario = auth.autenticar(dados.get("login") or dados.get("documento"), dados.get("senha"), request.remote_addr)
     except auth.ErroAuth as erro:
         return erro_auth(erro, 401)
     iniciar_sessao(usuario)
@@ -1344,6 +1355,7 @@ def api_importacao_modelo():
                     headers={"Content-Disposition": "attachment; filename=modelo_importacao_nexo.xlsx"})
 
 
+@app.post("/api/importacao/arquivo")
 @app.post("/api/importacao/previa")
 @exige("importar_base")
 def api_importacao_previa():
