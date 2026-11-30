@@ -25,7 +25,7 @@ function renderPrevia(){
       return '<div class="field"><label for="map_'+campo+'">'+esc(rotulos[campo]||campo)+'</label><select id="map_'+campo+'" data-campo="'+campo+'"><option value="">Não mapear</option>'+headers.map(h=>'<option value="'+esc(h)+'" '+(h===selecionado?"selected":"")+'>'+esc(h)+'</option>').join("")+'</select></div>';
     }).join("")+'</div></div>';
   }).join("");
-  $("impPrevia").innerHTML=previa.previa.map((t,i)=>'<tr><td>'+(i+2)+'</td><td>'+esc(t.id_transacao)+'</td><td>'+esc(t.conta_origem)+'</td><td>'+esc(t.conta_destino)+'</td><td>'+fmtBRL(t.valor)+'</td><td>✔ válida</td></tr>').join("")+previa.erros_transacoes.map(e=>'<tr><td>'+e.linha+'</td><td colspan="5">'+esc(e.erro)+'</td></tr>').join("")+previa.erros_contas.map(e=>'<tr><td>'+e.linha+'</td><td colspan="5">'+esc(e.erro)+'</td></tr>').join("");
+  $("impPrevia").innerHTML=previa.previa.map((t,i)=>'<tr><td>'+(i+2)+'</td><td>'+esc(t.id_transacao)+'</td><td>'+esc(t.conta_origem)+'</td><td>'+esc(t.conta_destino)+'</td><td>'+fmtBRL(t.valor)+'</td><td class="imp-ok">✔ válida</td></tr>').join("")+previa.erros_transacoes.map(e=>'<tr><td>'+e.linha+'</td><td colspan="5">'+esc(e.erro)+'</td></tr>').join("")+previa.erros_contas.map(e=>'<tr><td>'+e.linha+'</td><td colspan="5">'+esc(e.erro)+'</td></tr>').join("");
   $("impEnviar").disabled=!previa.valido||!$("impAceite").checked;
 }
 async function previsualizar(){
@@ -42,14 +42,14 @@ async function previsualizar(){
     const body=await response.json().catch(()=>({}));
     if(response.status===401){location.href="/login";return;}
     if(!response.ok&&response.status!==422)throw new Error(body.erro||"Falha ao gerar prévia.");
-    previa=body;nomeArquivo=file.name;renderPrevia();
+    previa=body;nomeArquivo=$("impNome").value.trim()||file.name;renderPrevia();
   }catch(e){ui.toast(esc(e.message),true);}
 }
 async function confirmarImportacao(){
   if(!previa||!previa.valido||!$("impAceite").checked)return;
   try{
     const r=await api("/api/importacao/confirmar",{method:"POST",body:JSON.stringify({aceite:true,nome_arquivo:nomeArquivo,contas:previa.contas,transacoes:previa.transacoes})});
-    previa=null;$("impArquivo").value="";$("impAceite").checked=false;$("impEnviar").disabled=true;
+    previa=null;$("impArquivo").value="";$("impNome").value="";$("impAceite").checked=false;$("impEnviar").disabled=true;
     await carregarBase();await carregar();
     ui.toast("Base substituída: "+r.contas+" contas e "+r.transacoes+" transações.");
   }catch(e){ui.toast(esc(e.message),true);}

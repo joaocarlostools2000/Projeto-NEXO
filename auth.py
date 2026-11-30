@@ -198,6 +198,12 @@ def buscar_por_id(uid):
     with conectar() as c:
         return c.execute("SELECT * FROM usuarios WHERE id = ?", (uid,)).fetchone()
 
+def buscar_por_email(email):
+    """Busca e-mail sem diferenciar maiúsculas/minúsculas."""
+    with conectar() as c:
+        return c.execute("SELECT * FROM usuarios WHERE LOWER(email) = LOWER(?)",
+                         (str(email or "").strip(),)).fetchone()
+
 
 def existe_cadastro(texto_documento):
     doc, tipo = validar_documento(texto_documento)
@@ -235,18 +241,23 @@ def cadastrar(documento, nome, email, senha, confirmacao, cargo=CARGO_PADRAO,
 
 
 def autenticar(documento, senha, ip=None):
-    doc, _ = validar_documento(documento)
-    linha = buscar_por_documento(doc)
+    identificador = str(documento or "").strip()
+    if "@" in identificador:
+        linha = buscar_por_email(identificador)
+        doc = linha["documento"] if linha else identificador.lower()
+    else:
+        doc, _ = validar_documento(identificador)
+        linha = buscar_por_documento(doc)
     if linha is None:
-        raise ErroAuth("CPF/CNPJ não cadastrado.")
+        raise ErroAuth("E-mail, CPF/CNPJ ou senha inválidos.")
+    doc = linha["documento"]
     if not linha["ativo"]:
         registrar("login_negado_inativo", doc, ip=ip)
         raise ErroAuth("Usuário desativado. Procure o administrador.")
     if not linha["email_confirmado"]:
         raise ErroAuth("Confirme seu e-mail antes de entrar. Você pode solicitar um novo link.")
     if linha["bloqueado_ate"] and para_data(linha["bloqueado_ate"]) > agora():
-        raise ErroAuth(f"Muitas tentativas incorretas. Acesso bloqueado até "
-                       f"{para_data(linha['bloqueado_ate']):%H:%M}.")
+        raise ErroAuth("E-mail, CPF/CNPJ ou senha inválidos.")
     if not check_password_hash(linha["senha_hash"], senha or ""):
         falhas = linha["tentativas_falhas"] + 1
         bloqueio = (agora() + timedelta(minutes=BLOQUEIO_MINUTOS)).isoformat() if falhas >= MAX_TENTATIVAS else None
@@ -254,9 +265,7 @@ def autenticar(documento, senha, ip=None):
             c.execute("UPDATE usuarios SET tentativas_falhas = ?, bloqueado_ate = ? WHERE id = ?",
                       (0 if bloqueio else falhas, bloqueio, linha["id"]))
         registrar("login_falhou", doc, f"tentativa {falhas}" + (" (bloqueado)" if bloqueio else ""), ip)
-        if bloqueio:
-            raise ErroAuth(f"Senha incorreta. Acesso bloqueado por {BLOQUEIO_MINUTOS} minutos.")
-        raise ErroAuth(f"Senha incorreta. Restam {MAX_TENTATIVAS - falhas} tentativa(s).")
+        raise ErroAuth("E-mail, CPF/CNPJ ou senha inválidos.")
     with conectar() as c:
         c.execute("UPDATE usuarios SET tentativas_falhas = 0, bloqueado_ate = NULL, ultimo_login = ? WHERE id = ?",
                   (agora().isoformat(), linha["id"]))
@@ -298,8 +307,12 @@ def criar_token_confirmacao(usuario_id):
 
 
 def criar_token_confirmacao_documento(documento):
-    doc, _ = validar_documento(documento)
-    linha = buscar_por_documento(doc)
+    identificador=str(documento or "").strip()
+    if "@" in identificador:
+        linha=buscar_por_email(identificador)
+    else:
+        doc, _ = validar_documento(identificador)
+        linha = buscar_por_documento(doc)
     if linha is None or not linha["ativo"] or linha["email_confirmado"]:
         return None, None
     return linha, criar_token_confirmacao(linha["id"])
@@ -346,8 +359,12 @@ def _hash_token(token):
 
 def criar_token_recuperacao(documento):
     """Retorna (usuario, token) ou (None, None) se não houver cadastro ativo."""
-    doc, _ = validar_documento(documento)
-    linha = buscar_por_documento(doc)
+    identificador=str(documento or "").strip()
+    if "@" in identificador:
+        linha=buscar_por_email(identificador)
+    else:
+        doc, _ = validar_documento(identificador)
+        linha = buscar_por_documento(doc)
     if linha is None or not linha["ativo"]:
         return None, None
     token = secrets.token_urlsafe(32)

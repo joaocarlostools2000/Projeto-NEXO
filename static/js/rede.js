@@ -1,7 +1,7 @@
 /* NEXO — renderização e interação da rede de transações. */
 export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pill, corCom}) {
 
-  let grafo=null, carregandoGrafo=null, ligado=false;
+  let grafo=null, carregandoGrafo=null, ligado=false, grafoComunidade=null, comunidadeAtual=null;
   let corPor="status", focoCom="", paleta="padrao", mostrarRotulos=true;
 
   function legenda(){
@@ -75,10 +75,41 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
           tip.style.left=(event.clientX+14)+"px";tip.style.top=(event.clientY+14)+"px";tip.style.opacity=1;
         }
       });
-      el("zIn").onclick=()=>grafo.aproximar();
-      el("zOut").onclick=()=>grafo.afastar();
-      el("zFit").onclick=()=>grafo.ajustar();
-      el("corPor").onchange=e=>{corPor=e.target.value;grafo.configurar({corPor});legenda();};
+      // Controles ficam fora do canvas e usam listeners explícitos para não depender
+      // de propriedades onclick que podem ser sobrescritas por outros módulos.
+      const acaoZoom = (id, acao) => {
+        const botao = el(id);
+        if (!botao || botao.dataset.nexoZoomLigado === "1") return;
+        botao.dataset.nexoZoomLigado = "1";
+        botao.addEventListener("click", evento => {
+          evento.preventDefault();
+          evento.stopPropagation();
+          if (!grafo) return;
+          grafo.cy.resize();
+          acao();
+        });
+      };
+      acaoZoom("zIn", () => grafo.aproximar());
+      acaoZoom("zOut", () => grafo.afastar());
+      acaoZoom("zFit", () => grafo.ajustar());
+      el("swLabels").onclick=()=>{
+        mostrarRotulos=!mostrarRotulos;
+        el("swLabels").classList.toggle("on",mostrarRotulos);
+        el("swLabels").setAttribute("aria-pressed",String(mostrarRotulos));
+        grafo.configurar({rotulos:mostrarRotulos});
+      };
+      el("corPor").onchange=async e=>{
+        corPor=e.target.value;
+        if(corPor==="risco" && !estado.dados.risco){
+          try{
+            const params=new URLSearchParams({dias:String(estado.periodo)});
+            if(estado.filtroInicio)params.set("inicio",estado.filtroInicio);
+            if(estado.filtroFim)params.set("fim",estado.filtroFim);
+            estado.dados.risco=await api("/api/risco?"+params.toString());
+          }catch(erro){ui.toast("Não foi possível carregar os indicadores de risco: "+esc(erro.message),true);return;}
+        }
+        grafo.configurar({corPor});legenda();
+      };
       el("focoCom").onchange=e=>{focoCom=e.target.value;grafo.configurar({focoCom});};
       el("paleta").onchange=e=>{paleta=e.target.value;grafo.configurar({paleta});legenda();};
       el("buscaConta")?.addEventListener("keydown",e=>{
@@ -97,6 +128,7 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
       [...el("redeTabs").children].forEach(x=>x.classList.toggle("active",x===b));
       ["grafo","padroes","comunidades","matriz"].forEach(t=>el("tab-"+t).style.display=t===b.dataset.tab?"":"none");
       if(b.dataset.tab==="matriz")matrizes();
+      if(b.dataset.tab==="comunidades")await abrirGrafoComunidade();
       if(b.dataset.tab==="grafo"&&grafo){grafo.cy.resize();grafo.ajustar();}
     });
     el("matSel").addEventListener("change",matrizes);
@@ -152,22 +184,40 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
         return `<div class="pattern"><h4>${tipo} <span class="chip" style="margin-left:6px">${casos.length} ocorrência(s)</span></h4><p>${desc[tipo]}</p>
           ${mini(tipo)}
           <div style="font-size:12px;color:var(--ink-2);margin-top:10px;line-height:1.9">${casos.slice(0,4).map(texto).join("<br>") || "Nenhum caso no período."}
-          ${casos.length>4?`<br><span style="color:var(--ink-3)">+ ${casos.length-4} outros</span>`:""}</div>
+          ${casos.length>4?`<br><span style="color:var(--ink-3)">+ ${casos.length-4} outros</span>`:""}
+          ${tipo==="Cadeia de repasse"?'<ul class="pattern-actions"><li><button class="btn ghost sm" type="button" data-animar="repasse">Ver animação da cadeia</button></li></ul>':""}</div>
           <div class="chip-row" style="margin-top:10px"><span class="chip">Critério: ${esc(casos[0]?.criterio || "—")}</span></div></div>`;
       }).join("");
   }
 
   function previewComunidade(id){
     const grupo=estado.dados.comunidades.find(c=>String(c.id)===String(id));
-    if(!grupo){el("grafoCom").innerHTML='<p class="empty">Selecione uma comunidade para visualizar suas conexões.</p>';return;}
-    const ids=grupo.contas.slice(0,18), total=Math.max(1,ids.length);
-    const pos=Object.fromEntries(ids.map((conta,i)=>[conta,{x:220+Math.cos(i/total*Math.PI*2)*150,y:130+Math.sin(i/total*Math.PI*2)*88}]));
-    const arestas=estado.dados.rede.arestas.filter(a=>pos[a.de]&&pos[a.para]);
-    el("grafoCom").innerHTML='<svg viewBox="0 0 440 260" role="img" aria-label="Comunidade '+esc(grupo.id)+' com '+ids.length+' contas">'+
-      '<defs><marker id="seta-com-preview" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#8193A8"/></marker></defs>'+
-      arestas.map(a=>'<line x1="'+pos[a.de].x+'" y1="'+pos[a.de].y+'" x2="'+pos[a.para].x+'" y2="'+pos[a.para].y+'" stroke="#8193A8" stroke-width="1.5" marker-end="url(#seta-com-preview)"/>').join("")+
-      ids.map(id=>'<circle cx="'+pos[id].x+'" cy="'+pos[id].y+'" r="15" fill="'+corCom(grupo.id)+'"/><text x="'+pos[id].x+'" y="'+(pos[id].y+30)+'" text-anchor="middle" font-size="10" fill="currentColor">'+esc(id)+'</text>').join("")+
-      '</svg><p class="period">'+grupo.quantidade_contas+' contas · '+arestas.length+' conexões internas exibidas'+(grupo.contas.length>ids.length?' · prévia limitada a 18 contas':'')+'</p>';
+    grafoComunidade?.destruir();grafoComunidade=null;el("grafoCom").cy=null;
+    if(!grupo){comunidadeAtual=null;el("grafoCom").innerHTML='<p class="empty">Selecione uma comunidade para visualizar suas conexões.</p>';return;}
+    comunidadeAtual=String(grupo.id);
+    el("grafoCom").innerHTML='<div id="grafoComCanvas" class="compare-graph" role="img" aria-label="Grafo da comunidade '+esc(grupo.id)+'"></div><p class="period">'+grupo.quantidade_contas+' contas · rede interna da comunidade selecionada</p>';
+  }
+
+  async function abrirGrafoComunidade(){
+    if(!comunidadeAtual)return;
+    grafoComunidade?.destruir();grafoComunidade=null;
+    const grupo=estado.dados.comunidades.find(c=>String(c.id)===comunidadeAtual);
+    if(!grupo)return;
+    const ids=new Set(grupo.contas);
+    const dados={
+      ...estado.dados,
+      contas:estado.dados.contas.filter(c=>ids.has(c.id)),
+      transacoes:estado.dados.transacoes.filter(t=>ids.has(t.de)&&ids.has(t.para)),
+      rede:{...estado.dados.rede,arestas:estado.dados.rede.arestas.filter(a=>ids.has(a.de)&&ids.has(a.para))},
+      comunidades:[grupo]
+    };
+    const estadoMini={dados,porId:Object.fromEntries(dados.contas.map(c=>[c.id,c]))};
+    const {criarGrafo}=await import("./grafo.js");
+    grafoComunidade=await criarGrafo(el("grafoComCanvas"),{estado:estadoMini,aoSelecionar:id=>painel(id)});
+    grafoComunidade.atualizar();
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+    grafoComunidade.cy.resize();grafoComunidade.ajustar();
+    el("grafoCom").cy=grafoComunidade.cy;
   }
 
   function comunidades(){
@@ -253,8 +303,13 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
     await garantirGrafo();
     if(!estado.dados)return;
     grafo.configurar({corPor,focoCom,paleta,rotulos:mostrarRotulos});
+    // A página já está ativa; aguarda o layout do navegador para medir o container
+    // com dimensões reais antes de calcular o layout e o enquadramento.
+    await new Promise(resolve => requestAnimationFrame(resolve));
     grafo.cy.resize();
     grafo.atualizar();
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    grafo.ajustar();
   }
   function redesenhar(){
     if(!grafo)return;
@@ -263,7 +318,8 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
     grafo.ajustar();
   }
   function rotulos(v){mostrarRotulos=!!v;if(grafo)grafo.configurar({rotulos:mostrarRotulos});}
-  return {atualizar,abrir,redesenhar,rotulos};
+  function limparFoco(){focoCom="";if(el("focoCom"))el("focoCom").value="";if(grafo)grafo.configurar({focoCom:""});}
+  return {atualizar,abrir,redesenhar,rotulos,limparFoco};
 
 
 }

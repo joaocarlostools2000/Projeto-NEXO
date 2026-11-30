@@ -10,7 +10,9 @@ const digitos = s => String(s || "").replace(/\D/g, "");
 
 // máscara automática: até 11 dígitos = CPF, acima = CNPJ
 function mascarar(valor){
-  const d = digitos(valor).slice(0, 14);
+  const bruto=String(valor||"");
+  if(/[A-Za-z@]/.test(bruto)) return bruto;
+  const d = digitos(bruto).slice(0, 14);
   if(d.length <= 11)
     return d.replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2");
   return d.replace(/(\d{2})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2")
@@ -58,7 +60,7 @@ function regrasSenha(input, lista){
   e.target.value = mascarar(e.target.value);
   if(id === "docInput"){
     const n = digitos(e.target.value).length;
-    el("docTipo").textContent = n === 0 ? " " : n <= 11 ? `CPF · ${n}/11 dígitos` : `CNPJ · ${n}/14 dígitos`;
+    el("docTipo").textContent = e.target.value.includes("@") ? "E-mail" : n === 0 ? " " : n <= 11 ? `CPF · ${n}/11 dígitos` : `CNPJ · ${n}/14 dígitos`;
   }
 }));
 
@@ -76,7 +78,8 @@ document.addEventListener("click", e => {
 /* ---------- 1. verificar se o CPF/CNPJ tem cadastro ---------- */
 enviando(el("etapa-documento"), async () => {
   const r = await post("/auth/verificar", {documento: el("docInput").value});
-  estado.documento = digitos(el("docInput").value);
+  if(!r.cadastrado && r.tipo==="E-mail") throw new Error("E-mail não cadastrado. Para criar uma conta, informe seu CPF ou CNPJ.");
+  estado.documento = r.tipo==="E-mail" ? el("docInput").value.trim() : digitos(el("docInput").value);
   if(r.cadastrado){
     if(r.email_confirmado === false){
       el("confMensagem").textContent = "Este cadastro ainda não foi confirmado. Reenvie o link para o e-mail cadastrado.";

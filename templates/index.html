@@ -81,10 +81,30 @@
         <label class="sr-only" for="periodStart">Data inicial</label><input id="periodStart" type="date" aria-label="Data inicial" title="Data inicial">
         <label class="sr-only" for="periodEnd">Data final</label><input id="periodEnd" type="date" aria-label="Data final" title="Data final">
       </div>
+      <button class="btn ghost sm" id="btnFiltros" type="button" aria-expanded="false">Filtros <span id="filtrosQtd">0</span></button>
       <button class="icon-btn" id="btnNotif" aria-label="Notificações">🔔<i class="badge-dot"></i></button>
       <div class="profile-chip"><div class="avatar" id="chipAvatar" style="width:26px;height:26px;font-size:10px">··</div><span id="chipCargo"></span></div>
     </header>
 
+    <section class="filter-panel card" id="filtrosPainel" hidden>
+      <form id="formFiltros" class="card-body">
+        <div class="filters">
+          <div class="field"><label for="fIni">Data inicial</label><input type="date" id="fIni"></div>
+          <div class="field"><label for="fFim">Data final</label><input type="date" id="fFim"></div>
+          <div class="field"><label for="fComunidade">Comunidade (ranking de contas)</label><select id="fComunidade"><option value="">Todas</option></select></div>
+          <div class="field"><label>Atalhos de período</label><div class="filters">
+            <button class="btn ghost sm" type="button" data-atalho="7">7 dias</button>
+            <button class="btn ghost sm" type="button" data-atalho="30">30 dias</button>
+            <button class="btn ghost sm" type="button" data-atalho="90">90 dias</button>
+            <button class="btn ghost sm" type="button" data-atalho="0">Base completa</button>
+            <button class="btn ghost sm" type="button" data-ini="mes">Este mês</button>
+          </div></div>
+        </div>
+        <p id="filtrosAviso" class="note" aria-live="polite">Os filtros de data afetam a análise; a comunidade filtra o ranking de contas.</p>
+        <p id="fErro" class="error-text" aria-live="polite"></p>
+        <div class="filters"><button class="btn" type="submit" id="fAplicar">Aplicar filtros</button><button class="btn ghost" type="button" id="fLimpar">Limpar filtros</button><button class="btn ghost" type="button" id="limparVisual">Limpar destaque visual</button></div>
+      </form>
+    </section>
     <div class="content">
       <!-- ---------- DASHBOARD ---------- -->
       <section class="page active" id="page-dashboard">
@@ -255,7 +275,7 @@
             </div>
           </div>
           <div class="table-wrap"><table>
-            <thead><tr><th>#</th><th>Conta</th><th class="num">Score NEXO*</th><th class="num">Degree</th><th class="num">In / Out</th><th class="num">Betweenness</th><th class="num">Closeness</th><th class="num">Flow</th><th class="num">Imbalance</th><th class="num">Comunidade</th><th>Status</th></tr></thead>
+            <thead id="contasHead"><tr><th data-ordem="ranking">#</th><th data-ordem="id">Conta</th><th class="num" data-ordem="score">Score NEXO*</th><th class="num" data-ordem="degree">Degree</th><th class="num" data-ordem="inDeg">In / Out</th><th class="num" data-ordem="betw">Betweenness</th><th class="num" data-ordem="close">Closeness</th><th class="num" data-ordem="flow">Flow</th><th class="num" data-ordem="imbalance">Imbalance</th><th class="num" data-ordem="com">Comunidade</th><th data-ordem="status">Status</th></tr></thead>
             <tbody id="contasBody"></tbody>
           </table></div>
         </div>
@@ -276,12 +296,16 @@
               <form id="simForm" class="form-grid" autocomplete="off">
                 <div class="field"><label for="simDe">Conta de origem</label><select id="simDe" required></select></div>
                 <div class="field"><label for="simPara">Conta de destino</label><select id="simPara" required></select></div>
-                <div class="field"><label for="simValor">Valor (R$)</label><input type="number" id="simValor" min="0.01" step="0.01" required placeholder="ex.: 15000"></div>
+                <div class="field"><label for="simValor">Valor (R$)</label><input type="text" id="simValor" inputmode="decimal" autocomplete="off" required placeholder="R$ 0,00"></div>
                 <div class="field"><label for="simData">Data</label><input type="date" id="simData" required></div>
                 <div class="field"><label for="simHora">Hora</label><input type="time" id="simHora" required value="12:00"></div>
                 <div class="field"><label for="simTipo">Tipo</label><select id="simTipo"></select></div>
+                <div class="field"><label for="simVezes">Quantidade de transações</label><input type="number" id="simVezes" min="1" max="50" step="1" value="1" required></div>
+                <div class="field"><label for="simIntervalo">Intervalo entre transações (dias)</label><input type="number" id="simIntervalo" min="1" max="365" step="1" value="1" required></div>
+                <div class="field" style="grid-column:1/-1"><div id="simPrevia" class="note">Preencha os dados para validar as regras bancárias e as datas antes de simular.</div></div>
                 <div class="field" style="grid-column:1/-1;flex-direction:row;gap:10px;flex-wrap:wrap">
                   <button class="btn" type="submit" id="simEnviar">Simular transação</button>
+                  <button class="btn ghost" type="button" id="simSalvar">Salvar cenário atual</button>
                   <button class="btn ghost" type="button" id="simAleatoria">Preencher aleatória</button>
                   <button class="btn ghost" type="button" id="simRestaurar">Restaurar base original</button>
                 </div>
@@ -309,6 +333,10 @@
             <thead><tr><th>ID</th><th>Data / hora</th><th>Origem</th><th>Destino</th><th class="num">Valor</th><th>Tipo</th><th></th></tr></thead>
             <tbody id="simLista"></tbody>
           </table></div>
+        </div>
+        <div class="card mt" id="simRegrasCard">
+          <div class="card-head"><div><h3>Regras bancárias da simulação</h3><p>Regras fictícias para validar cenários; alterações disponíveis apenas ao administrador.</p></div></div>
+          <div class="table-wrap"><table><thead><tr><th>Regra</th><th>Descrição</th><th>Ação</th></tr></thead><tbody id="simRegras"></tbody></table></div>
         </div>
         <div class="note warn mt">Como o score usa normalização min-max entre as contas, uma transação grande pode <strong>reduzir</strong> o score de outras contas: o máximo da rede muda e todas são reescaladas.</div>
       </section>
@@ -376,12 +404,12 @@
         <div class="card mt">
           <div class="card-head"><div><h3>Pré-visualizar arquivo</h3><p>Arquivos XLSX (abas Contas e Transacoes) ou CSV de transações, até 2 MB</p></div><a class="btn ghost sm" href="/api/importacao/modelo">Baixar modelo XLSX</a></div>
           <div class="card-body">
-            <div class="filters"><div class="field"><label for="impArquivo">Arquivo</label><input id="impArquivo" type="file" accept=".xlsx,.csv"></div><button class="btn" id="impPrevisualizar">Pré-visualizar</button></div>
+            <div class="filters"><div class="field"><label for="impArquivo">Arquivo</label><input id="impArquivo" type="file" accept=".xlsx,.csv"></div><div class="field"><label for="impNome">Nome da importação</label><input id="impNome" type="text" maxlength="255" placeholder="Opcional; usa o nome do arquivo"></div><button class="btn" id="impPrevisualizar">Pré-visualizar</button></div>
             <label class="switch mt"><span>Anonimizar IDs na importação</span><input type="checkbox" id="impMascarar"></label>
             <div id="impResumo" class="mt"></div>
             <div id="impMapa" class="mt"></div>
             <div class="table-wrap mt"><table><thead><tr><th>Linha</th><th>ID</th><th>Origem</th><th>Destino</th><th>Valor</th><th>Validação</th></tr></thead><tbody id="impPrevia"></tbody></table></div>
-            <label class="switch mt"><span>Confirmo que revisei e desejo substituir a base ativa</span><input type="checkbox" id="impAceite"></label>
+            <div id="impConfirmacao"><label class="switch mt"><span>Confirmo que revisei e desejo substituir a base ativa</span><input type="checkbox" id="impAceite"></label></div>
             <button class="btn mt" id="impEnviar" disabled>Confirmar importação</button>
           </div>
         </div>

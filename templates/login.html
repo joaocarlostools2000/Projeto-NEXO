@@ -46,7 +46,7 @@
       <!-- 1. CPF/CNPJ -->
       <form class="etapa" id="etapa-documento" novalidate>
         <h3>Acessar o sistema</h3>
-        <p class="sub">Informe seu CPF ou CNPJ para continuar.</p>
+        <p class="sub">Informe seu CPF, CNPJ ou e-mail para continuar.</p>
         <div class="campo">
           <label for="docInput">CPF ou CNPJ</label>
           <input id="docInput" inputmode="numeric" autocomplete="username" placeholder="000.000.000-00" maxlength="18" required autofocus>
@@ -57,6 +57,7 @@
       </form>
 
       <!-- 2. Senha -->
+      <div id="etapa-login">
       <form class="etapa" id="etapa-senha" novalidate hidden>
         <button type="button" class="voltar" data-ir="documento">← Trocar usuário</button>
         <h3>Digite sua senha</h3>
@@ -69,6 +70,7 @@
         <button class="btn largo" type="submit">Entrar</button>
         <button type="button" class="link" data-ir="esqueci">Esqueci minha senha</button>
       </form>
+      </div>
 
       <!-- 3. Cadastro -->
       <form class="etapa" id="etapa-cadastro" novalidate hidden>
@@ -101,7 +103,7 @@
         <button type="button" class="voltar" data-ir="documento">← Voltar ao login</button>
         <h3>Recuperar senha</h3>
         <p class="sub">Enviaremos um link de redefinição para o e-mail do cadastro.</p>
-        <div class="campo"><label for="esqDoc">CPF ou CNPJ</label><input id="esqDoc" inputmode="numeric" maxlength="18" required></div>
+        <div class="campo"><label for="esqDoc">E-mail, CPF ou CNPJ</label><input id="esqDoc" inputmode="text" required></div>
         <button class="btn largo" type="submit">Enviar link por e-mail</button>
         <div class="sucesso" id="esqOk" hidden></div>
       </form>

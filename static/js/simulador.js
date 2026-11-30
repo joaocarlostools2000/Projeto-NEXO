@@ -2,9 +2,17 @@
 import {estado} from "./state.js";
 import {esc,fmtData,fmtNum,fmtBRL,pill} from "./core.js";
 
-export function criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara}) {
+export function criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara,pode,esc}) {
   const el=id=>document.getElementById(id);
   let ligado = false, verTodas = false;
+  const valorEmReais = valor => {
+    const digitos=String(valor||"").replace(/\D/g,"");
+    return digitos ? (Number(digitos)/100).toFixed(2) : "";
+  };
+  const formatarBRLInput = valor => {
+    const reais=valorEmReais(valor);
+    return reais ? Number(reais).toLocaleString("pt-BR",{style:"currency",currency:"BRL"}) : "";
+  };
 
   function render(){
     const d = estado.dados, sim = d.simulacao;
@@ -58,8 +66,9 @@ export function criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara})
 
   async function enviar(e){
     e.preventDefault();
-    const corpo = {de:el("simDe").value, para:el("simPara").value, valor:el("simValor").value,
-                   data:el("simData").value, hora:el("simHora").value, tipo:el("simTipo").value};
+    const corpo = {de:el("simDe").value, para:el("simPara").value, valor:valorEmReais(el("simValor").value),
+                   data:el("simData").value, hora:el("simHora").value, tipo:el("simTipo").value,
+                   repetir:{vezes:Number(el("simVezes").value||1),a_cada_dias:Number(el("simIntervalo").value||1)}};
     if(corpo.de===corpo.para){ ui.toast("Origem e destino precisam ser contas diferentes.", true); return; }
     el("simEnviar").disabled = true;
     try{
@@ -68,7 +77,7 @@ export function criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara})
       estado.destaque = new Set([corpo.de, corpo.para]);
       await carregar();
       const mudaram = r.impacto.filter(i=>i.antes.status!==i.depois.status);
-      ui.toast(`Transação ${r.transacao.id_transacao} simulada · ${r.impacto.length} conta(s) com score alterado` +
+      ui.toast(`${r.quantidade||1} transação(ões) simulada(s) · ${r.impacto.length} conta(s) com score alterado` +
         (el("swAlerts").classList.contains("on") && mudaram.length
           ? `<br>⚠ Mudança de status: ${mudaram.map(i=>`${i.id} (${i.antes.status} → ${i.depois.status})`).join(", ")}` : ""));
     } catch(err){ ui.toast(esc(err.message), true); }
@@ -80,7 +89,7 @@ export function criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara})
     const de = ids[Math.floor(Math.random()*ids.length)];
     let para; do { para = ids[Math.floor(Math.random()*ids.length)]; } while(para===de);
     el("simDe").value = de; el("simPara").value = para;
-    el("simValor").value = (500 + Math.random()*29500).toFixed(2);
+    el("simValor").value = formatarBRLInput((500 + Math.random()*29500).toFixed(2));
     el("simData").value = estado.dados.simulacao.data_referencia;
     el("simHora").value = `${String(Math.floor(Math.random()*24)).padStart(2,"0")}:${String(Math.floor(Math.random()*60)).padStart(2,"0")}`;
     const tipos = estado.dados.simulacao.tipos_transacao;
@@ -101,9 +110,70 @@ export function criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara})
     await carregar(); ui.toast("Base original restaurada (40 contas, 160 transações).");
   }
 
+  async function prever(){
+    const painel=el("simPrevia");
+    if(!painel || !el("simData").value || !el("simValor").value || !el("simDe").value || !el("simPara").value) return;
+    const repetir={vezes:Number(el("simVezes").value||1),a_cada_dias:Number(el("simIntervalo").value||1)};
+    if(repetir.vezes<1||repetir.vezes>50||repetir.a_cada_dias<1||repetir.a_cada_dias>365){
+      painel.className="note warn";painel.textContent="Informe de 1 a 50 transações e intervalo de 1 a 365 dias.";return;
+    }
+    painel.className="note";painel.textContent="Validando transação e regras bancárias…";
+    try{
+      const r=await api("/api/transacoes/validar",{method:"POST",body:JSON.stringify({
+        de:el("simDe").value,para:el("simPara").value,valor:valorEmReais(el("simValor").value),
+        data:el("simData").value,hora:el("simHora").value,tipo:el("simTipo").value,repetir
+      })});
+      const itens=r.previsoes||[];
+      painel.className="note "+(r.valida?"":"warn");
+      painel.innerHTML="<strong>"+itens.length+" transação(ões) previstas.</strong><div class='previa-datas'><ul class='previa-regras' style='margin:6px 0 0;padding-left:20px'>"+
+        itens.map(p=>{
+          const t=p.transacao, v=p.validacao_bancaria;
+          const regras=v.regras_acionadas.map(x=>esc(x.regra)+" ("+esc(x.acao)+")").join(", ")||"Sem regra acionada";
+          return "<li class='"+(v.valida?"":"bloqueio")+"'>"+esc(t.data)+" — "+(v.valida?"Permitida":"Bloqueada")+" · "+regras+"</li>";
+        }).join("")+"</ul></div><small>"+esc(r.aviso||"")+"</small>";
+    }catch(err){painel.className="note warn";painel.textContent=err.message;}
+  }
+
+  async function carregarRegras(){
+    const card=el("simRegrasCard");
+    if(!card)return;
+    if(!pode?.("administrar_regras")){card.hidden=true;return;}
+    try{
+      const r=await api("/api/modalidades");
+      el("simRegras").innerHTML=Object.entries(r.regras).map(([id,regra])=>
+        '<tr><td><strong>'+esc(id)+'</strong></td><td>'+esc(regra.descricao)+'</td><td><select data-regra="'+esc(id)+'"><option value="bloquear" '+(regra.acao==="bloquear"?"selected":"")+'>Bloquear</option><option value="alertar" '+(regra.acao==="alertar"?"selected":"")+'>Alertar</option><option value="desligada" '+(regra.acao==="desligada"?"selected":"")+'>Desligada</option></select></td></tr>'
+      ).join("");
+    }catch(err){el("simRegras").innerHTML='<tr><td colspan="3">'+esc(err.message)+'</td></tr>';}
+  }
+
   function init(){
     if(ligado) return; ligado = true;
+    el("simRegras").addEventListener("change",async e=>{
+      const campo=e.target.closest("select[data-regra]");if(!campo)return;
+      campo.disabled=true;
+      try{
+        await api("/api/modalidades/"+encodeURIComponent(campo.dataset.regra),{method:"POST",body:JSON.stringify({acao:campo.value})});
+        ui.toast("Regra bancária atualizada.");
+        prever();
+      }catch(err){ui.toast(esc(err.message),true);carregarRegras();}
+      finally{campo.disabled=false;}
+    });
     el("simForm").addEventListener("submit", enviar);
+    el("simValor").addEventListener("input",e=>{
+      const valor=formatarBRLInput(e.target.value);
+      e.target.value=valor;
+    });
+    el("simSalvar").addEventListener("click",async()=>{
+      try{
+        const nome="Simulação "+new Date().toLocaleString("pt-BR");
+        const r=await api("/api/cenarios",{method:"POST",body:JSON.stringify({nome})});
+        ui.toast("Cenário salvo: "+esc(r.nome));
+      }catch(err){ui.toast(esc(err.message),true);}
+    });
+    ["simDe","simPara","simValor","simData","simHora","simTipo","simVezes","simIntervalo"].forEach(id=>{
+      el(id).addEventListener("change",prever);
+      el(id).addEventListener("blur",prever);
+    });
     el("simAleatoria").addEventListener("click", aleatoria);
     el("simRestaurar").addEventListener("click", restaurar);
     el("simVerRede").addEventListener("click", ()=>irPara("rede"));
@@ -114,6 +184,6 @@ export function criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara})
       const b = e.target.closest("[data-remover]"); if(b) remover(b.dataset.remover);
     });
   }
-  return {init, render, prefill(id){ el("simDe").value = id; }};
+  return {init, render, carregarRegras, prefill(id){ el("simDe").value = id; }};
 }
 

@@ -303,6 +303,17 @@ def aplicacao():
     return render_template("index.html")
 
 
+@app.get("/cadastro")
+def pagina_cadastro():
+    if usuario_atual() is not None:
+        return redirect(url_for("aplicacao"))
+    try:
+        google_disponivel = bool(google_oidc.configuracao(PASTA))
+    except google_oidc.GoogleOIDCError:
+        google_disponivel = False
+    return render_template("login.html", google_disponivel=google_disponivel)
+
+
 @app.get("/login")
 def pagina_login():
     if usuario_atual() is not None:
@@ -328,22 +339,33 @@ def favicon():
 
 @app.post("/auth/verificar")
 def auth_verificar():
+    dados=corpo()
+    identificador=str(dados.get("login") or dados.get("documento") or "").strip()
+    if "@" in identificador:
+        linha=auth.buscar_por_email(identificador)
+        if linha is None:
+            return jsonify({"cadastrado":False,"tipo":"E-mail","documento":identificador,
+                            "email_confirmado":None})
+        if not linha["ativo"]:
+            return erro_auth("Usuário desativado. Procure o administrador.",403)
+        return jsonify({"cadastrado":True,"tipo":"E-mail",
+                        "documento":linha["email"],
+                        "email_confirmado":bool(linha["email_confirmado"])})
     try:
-        r = auth.existe_cadastro(corpo().get("documento"))
+        r=auth.existe_cadastro(identificador)
     except auth.ErroAuth as erro:
         return erro_auth(erro)
     if r["cadastrado"] and not r["ativo"]:
-        return erro_auth("Usuário desativado. Procure o administrador.", 403)
-    return jsonify({"cadastrado": r["cadastrado"], "tipo": r["tipo"],
-                    "email_confirmado": r["email_confirmado"],
-                    "documento": auth.mascarar(r["documento"])})
-
+        return erro_auth("Usuário desativado. Procure o administrador.",403)
+    return jsonify({"cadastrado":r["cadastrado"],"tipo":r["tipo"],
+                    "email_confirmado":r["email_confirmado"],
+                    "documento":auth.mascarar(r["documento"])})
 
 @app.post("/auth/entrar")
 def auth_entrar():
     dados = corpo()
     try:
-        usuario = auth.autenticar(dados.get("documento"), dados.get("senha"), request.remote_addr)
+        usuario = auth.autenticar(dados.get("login") or dados.get("documento"), dados.get("senha"), request.remote_addr)
     except auth.ErroAuth as erro:
         return erro_auth(erro, 401)
     iniciar_sessao(usuario)
@@ -414,7 +436,7 @@ def auth_esqueci():
     try:
         linha, token = auth.criar_token_recuperacao(corpo().get("documento"))
         if linha is None:
-            return erro_auth("CPF/CNPJ não cadastrado ou usuário desativado.", 404)
+            return erro_auth("E-mail ou CPF/CNPJ não cadastrado, ou usuário desativado.", 404)
         link = f"{url_base()}/redefinir?token={token}"
         envio_email.enviar_recuperacao(linha["email"], linha["nome"], link, auth.VALIDADE_TOKEN_MINUTOS)
     except auth.ErroAuth as erro:
@@ -958,8 +980,7 @@ def api_listar_transacoes():
 @exige("simular")
 def api_validar_transacao():
     d = corpo()
-    candidata = {
-        "id_transacao": "PREVIA_NEXO",
+    base = {
         "conta_origem": str(d.get("de", "")).strip().upper(),
         "conta_destino": str(d.get("para", "")).strip().upper(),
         "valor": str(d.get("valor", "")).replace(",", "."),
@@ -967,20 +988,36 @@ def api_validar_transacao():
         "hora": str(d.get("hora", "")),
         "tipo_transacao": str(d.get("tipo", "PIX")).strip() or "PIX",
     }
+    repetir = d.get("repetir") or {}
     try:
+        if not isinstance(repetir, dict):
+            raise ValueError("A configuração de repetição precisa ser um objeto.")
+        vezes = int(repetir.get("vezes", 1))
+        intervalo = int(repetir.get("a_cada_dias", 1))
+        if not 1 <= vezes <= 50 or not 1 <= intervalo <= 365:
+            raise ValueError("A repetição permite de 1 a 50 transações, com intervalo de 1 a 365 dias.")
+        data_inicial = date.fromisoformat(base["data"])
         existentes = [linha_csv(t) for t in BASE_TRANSACOES] + simuladas_usuario()
-        _, validadas = main.validar_dados(BASE_CONTAS, existentes + [candidata])
-        transacao = validadas[-1]
         instituicoes = atribuir_instituicoes(BASE_CONTAS, [
             *BASE_TRANSACOES,
             *[{"de": s["conta_origem"], "para": s["conta_destino"],
                "tipo": s["tipo_transacao"]} for s in simuladas_usuario()]
         ])
-        avaliacao = avaliar_transacao(transacao, BASE_CONTAS, instituicoes, regras_bancarias)
+        previsoes = []
+        candidatas = []
+        for indice in range(vezes):
+            candidata = {**base, "id_transacao": f"PREVIA_NEXO_{indice+1:02d}",
+                         "data": (data_inicial + timedelta(days=indice * intervalo)).isoformat()}
+            _, validadas = main.validar_dados(BASE_CONTAS, existentes + candidatas + [candidata])
+            transacao = validadas[-1]
+            avaliacao = avaliar_transacao(transacao, BASE_CONTAS, instituicoes, regras_bancarias)
+            previsoes.append({"transacao": candidata, "validacao_bancaria": avaliacao})
+            candidatas.append(candidata)
+        return jsonify({"previsoes": previsoes,
+                        "valida": all(p["validacao_bancaria"]["valida"] for p in previsoes),
+                        "aviso": "A prévia não grava transações; a confirmação recalcula todas as regras."})
     except (ValueError, KeyError, IndexError) as erro:
         return erro_auth(erro, 400)
-    return jsonify({"transacao": candidata, "validacao_bancaria": avaliacao,
-                    "valida": avaliacao["valida"]})
 
 
 @app.post("/api/transacoes")
@@ -990,30 +1027,58 @@ def api_nova_transacao():
     with trava:
         antes = resumo_contas(resultados())
         uid = session["uid"]
-        simuladas = simuladas_usuario()
-        nova = {
-            "id_transacao": repositorio.proximo_id_simulacao(uid),
-            "conta_origem": str(d.get("de", "")).strip().upper(),
-            "conta_destino": str(d.get("para", "")).strip().upper(),
-            "valor": str(d.get("valor", "")).replace(",", "."),
-            "data": str(d.get("data", "")),
-            "hora": str(d.get("hora", "")),
-            "tipo_transacao": str(d.get("tipo", "PIX")).strip() or "PIX",
-        }
+        adicionadas = []
         try:
+            repetir = d.get("repetir") or {}
+            if not isinstance(repetir, dict):
+                raise ValueError("A configuração de repetição precisa ser um objeto.")
+            vezes = int(repetir.get("vezes", 1))
+            intervalo = int(repetir.get("a_cada_dias", 1))
+            if not 1 <= vezes <= 50 or not 1 <= intervalo <= 365:
+                raise ValueError("A repetição permite de 1 a 50 transações, com intervalo de 1 a 365 dias.")
+            if len(simuladas_usuario()) + vezes > repositorio.LIMITE_SIMULACOES:
+                raise ValueError(f"O limite de {repositorio.LIMITE_SIMULACOES} transações simuladas por usuário seria excedido.")
+            data_inicial = date.fromisoformat(str(d.get("data", "")))
+            base = {
+                "conta_origem": str(d.get("de", "")).strip().upper(),
+                "conta_destino": str(d.get("para", "")).strip().upper(),
+                "valor": str(d.get("valor", "")).replace(",", "."),
+                "hora": str(d.get("hora", "")),
+                "tipo_transacao": str(d.get("tipo", "PIX")).strip() or "PIX",
+            }
+            simuladas = simuladas_usuario()
             instituicoes = atribuir_instituicoes(BASE_CONTAS, BASE_TRANSACOES + [
                 {**s, "de": s["conta_origem"], "para": s["conta_destino"],
                  "tipo": s["tipo_transacao"]} for s in simuladas
             ])
-            validacao_bancaria = avaliar_transacao(nova, BASE_CONTAS, instituicoes, regras_bancarias)
-            if not validacao_bancaria["valida"]:
-                return jsonify({"erro": "Transação bloqueada pelas regras bancárias simuladas.",
-                                "validacao_bancaria": validacao_bancaria}), 400
-            repositorio.adicionar_transacao_simulada(uid, nova)
+            transacoes_novas = []
+            for indice in range(vezes):
+                nova = {
+                    "id_transacao": repositorio.proximo_id_simulacao(uid),
+                    **base,
+                    "data": (data_inicial + timedelta(days=indice * intervalo)).isoformat(),
+                }
+                linhas = [linha_csv(t) for t in BASE_TRANSACOES] + simuladas + transacoes_novas + [nova]
+                main.validar_dados(BASE_CONTAS, linhas)
+                validacao_bancaria = avaliar_transacao(nova, BASE_CONTAS, instituicoes, regras_bancarias)
+                if not validacao_bancaria["valida"]:
+                    for ident in reversed(adicionadas):
+                        repositorio.remover_transacao_simulada(uid, ident)
+                    adicionadas.clear()
+                    return jsonify({"erro": "Transação bloqueada pelas regras bancárias simuladas.",
+                                    "validacao_bancaria": validacao_bancaria}), 400
+                repositorio.adicionar_transacao_simulada(uid, nova)
+                adicionadas.append(nova["id_transacao"])
+                transacoes_novas.append(nova)
             depois = resumo_contas(resultados())
-        except ValueError as erro:
-            repositorio.remover_transacao_simulada(uid, nova["id_transacao"])
-            return jsonify({"erro": str(erro)}), 400
+        except (ValueError, KeyError, IndexError) as erro:
+            for ident in reversed(adicionadas):
+                repositorio.remover_transacao_simulada(uid, ident)
+            return erro_auth(erro, 400)
+        except Exception:
+            for ident in reversed(adicionadas):
+                repositorio.remover_transacao_simulada(uid, ident)
+            raise
     impacto = []
     for id_conta, novo in depois.items():
         velho = antes[id_conta]
@@ -1022,7 +1087,9 @@ def api_nova_transacao():
             impacto.append({"id": id_conta, "antes": velho, "depois": novo,
                             "delta_score": round(novo["score"] - velho["score"], 2)})
     impacto.sort(key=lambda x: -abs(x["delta_score"]))
-    return jsonify({"transacao": nova, "impacto": impacto, "validacao_bancaria": validacao_bancaria}), 201
+    return jsonify({"transacao": transacoes_novas[0], "transacoes": transacoes_novas,
+                    "impacto": impacto, "quantidade": len(transacoes_novas),
+                    "validacao_bancaria": validacao_bancaria}), 201
 
 
 @app.delete("/api/transacoes/<tid>")
@@ -1053,10 +1120,39 @@ def api_comparar():
     def resolver(ident):
         if ident == "base":
             return base
-        if ident == "atual":
+        if ident in {"atual", "rascunho"}:
             return atual
+        if ident.startswith("recorte:"):
+            partes=ident.split(":")
+            if len(partes)!=3:
+                raise ValueError("Recorte inválido. Use recorte:AAAA-MM-DD:AAAA-MM-DD.")
+            inicio,fim=partes[1],partes[2]
+            try:
+                date.fromisoformat(inicio);date.fromisoformat(fim)
+            except ValueError as erro:
+                raise ValueError("Datas do recorte inválidas.") from erro
+            if inicio>fim:
+                raise ValueError("A data inicial do recorte não pode ser posterior à final.")
+            return resultados_com_filtros({"inicio":inicio,"fim":fim})
+        if ident.startswith("cenario:"):
+            partes=ident.split(":")
+            if len(partes) not in (2,3) or (len(partes)==3 and partes[2]!="base"):
+                raise ValueError("Identificador de cenário inválido.")
+            numero_texto=partes[1]
+            try:
+                numero_cenario=int(numero_texto)
+            except ValueError as erro:
+                raise ValueError("Identificador de cenário inválido.") from erro
+            salvo=repositorio.buscar_cenario(session["uid"],numero_cenario)
+            if salvo is None:
+                raise ValueError("Cenário salvo não encontrado para este usuário.")
+            if len(partes)==3:
+                return base
+            return salvo["payload"]["resultado"]
+        else:
+            numero_texto=ident
         try:
-            numero = int(ident)
+            numero = int(numero_texto)
         except ValueError:
             raise ValueError("Cenário de comparação inválido.")
         salvo = repositorio.buscar_cenario(session["uid"], numero)
@@ -1069,7 +1165,16 @@ def api_comparar():
     except (ValueError, KeyError) as erro:
         return erro_auth(erro, 400)
     comparacao = comparar(dados_a, dados_b)
+    def pacote_grafo(dados):
+        return {
+            "contas": dados.get("contas", []),
+            "transacoes": dados.get("transacoes", []),
+            "rede": dados.get("rede", {"arestas": []}),
+            "comunidades": dados.get("comunidades", []),
+            "risco": dados.get("risco", {}),
+        }
     return jsonify({"comparacao": comparacao, "resumo": compacto(comparacao),
+                    "grafo_a": pacote_grafo(dados_a), "grafo_b": pacote_grafo(dados_b),
                     "cenarios": {"a": cenario_a, "b": cenario_b}})
 
 
@@ -1297,6 +1402,7 @@ def api_importacao_modelo():
                     headers={"Content-Disposition": "attachment; filename=modelo_importacao_nexo.xlsx"})
 
 
+@app.post("/api/importacao/arquivo")
 @app.post("/api/importacao/previa")
 @exige("importar_base")
 def api_importacao_previa():

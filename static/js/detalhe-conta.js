@@ -1,6 +1,11 @@
 /* NEXO — módulo de detalhe e histórico de uma conta. */
 export function criarDetalheConta({estado, charts, fmtData, fmtBRL, fmtNum, esc, pill, request, ui, pode}) {
 
+  const el = id => document.getElementById(id);
+  const fmtDataHora = iso => iso
+    ? new Date(iso).toLocaleString("pt-BR", {dateStyle:"short", timeStyle:"short"})
+    : "—";
+
   const nomes = {degree:"Degree", betweenness:"Betweenness", closeness:"Closeness", flow:"Flow", imbalance:"Imbalance"};
   const api = {atual:null, render};
   async function carregarCaso(id){

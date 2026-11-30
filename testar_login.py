@@ -63,6 +63,7 @@ c = cliente()
 assert c.get("/health").get_json() == {"status": "ok", "servico": "nexo"}
 assert c.get("/").status_code == 200  # página pública
 assert c.get("/app").status_code == 302 and "/login" in c.get("/app").headers["Location"]
+assert c.get("/cadastro").status_code == 200
 assert c.get("/api/resultados").status_code == 401
 with patch.object(google_oidc, "configuracao", side_effect=google_oidc.GoogleOIDCError("sem credenciais")):
     assert c.get("/auth/google").status_code == 503
@@ -117,13 +118,14 @@ assert c.get("/api/resultados").status_code == 401
 
 # ---- 4. login: senha errada, bloqueio após 5 tentativas
 auth.cadastrar(CPF_VIS, "Visu Bloqueio", "vis@nexo.test", "Senha123", "Senha123")
-for i in range(4):
+mensagem_credencial = "E-mail, CPF/CNPJ ou senha inválidos."
+for _ in range(5):
     r = c.post("/auth/entrar", headers=H, json={"documento": CPF_VIS, "senha": "errada1"})
-    assert r.status_code == 401 and f"Restam {4 - i}" in r.get_json()["erro"]
-r = c.post("/auth/entrar", headers=H, json={"documento": CPF_VIS, "senha": "errada1"})
-assert "bloqueado" in r.get_json()["erro"]
+    assert r.status_code == 401 and r.get_json()["erro"] == mensagem_credencial
+linha_bloqueada = auth.buscar_por_documento(CPF_VIS)
+assert linha_bloqueada["bloqueado_ate"] is not None
 r = c.post("/auth/entrar", headers=H, json={"documento": CPF_VIS, "senha": "Senha123"})
-assert r.status_code == 401 and "bloqueado" in r.get_json()["erro"]  # mesmo com a senha certa
+assert r.status_code == 401 and r.get_json()["erro"] == mensagem_credencial
 
 # ---- 5. esqueci minha senha → e-mail → redefinir (também desbloqueia)
 r = c.post("/auth/esqueci", headers=H, json={"documento": CPF_VIS})
@@ -140,6 +142,9 @@ assert c.post("/auth/redefinir", headers=H, json={"token": token, "senha": "Nova
 assert c.post("/auth/redefinir", headers=H, json={"token": token, "senha": "NovaSenha9",
                                                   "confirmacao": "NovaSenha9"}).status_code == 400  # uso único
 assert c.post("/auth/entrar", headers=H, json={"documento": CPF_VIS, "senha": "NovaSenha9"}).status_code == 200
+c.post("/auth/sair", headers=H)
+assert c.post("/auth/entrar", headers=H, json={"login":"vis@nexo.test","senha":"NovaSenha9"}).status_code == 200
+assert c.post("/auth/sair", headers=H).status_code == 200
 assert c.post("/auth/esqueci", headers=H, json={"documento": CNPJ[:-2] + "00"}).status_code == 400
 c.post("/auth/sair", headers=H)
 
@@ -169,6 +174,26 @@ validacao = adm.post("/api/transacoes/validar", headers=H, json={
     "data": "2026-11-02", "hora": "10:30", "tipo": "PIX"
 })
 assert validacao.status_code == 200 and validacao.get_json()["valida"] is True
+validacao_repetida = adm.post("/api/transacoes/validar", headers=H, json={
+    "de": origem, "para": destino, "valor": "25.50",
+    "data": "2026-11-02", "hora": "10:30", "tipo": "PIX",
+    "repetir": {"vezes": 3, "a_cada_dias": 2}
+})
+assert validacao_repetida.status_code == 200
+assert len(validacao_repetida.get_json()["previsoes"]) == 3
+repetidas = adm.post("/api/transacoes", headers=H, json={
+    "de": origem, "para": destino, "valor": "25.50",
+    "data": "2026-11-02", "hora": "10:30", "tipo": "PIX",
+    "repetir": {"vezes": 3, "a_cada_dias": 2}
+})
+assert repetidas.status_code == 201 and repetidas.get_json()["quantidade"] == 3
+for tx in repetidas.get_json()["transacoes"]:
+    assert adm.delete("/api/transacoes/" + tx["id_transacao"], headers=H).status_code == 200
+cenario_salvo = adm.post("/api/cenarios", headers=H, json={"nome":"Teste de comparação"})
+assert cenario_salvo.status_code == 201
+cenario_id = cenario_salvo.get_json()["id"]
+assert adm.get(f"/api/comparar?a=cenario:{cenario_id}&b=cenario:{cenario_id}:base").status_code == 200
+assert adm.get("/api/comparar?a=recorte:2026-08-01:2026-09-15&b=rascunho").status_code == 200
 csv_importacao = ("id_transacao,conta_origem,conta_destino,valor,data,hora,tipo_transacao\n"
                   "I001,origem,destino,250.00,2026-11-02,10:30,PIX\n").encode()
 upload = adm.post("/api/importacao/previa", headers=H,

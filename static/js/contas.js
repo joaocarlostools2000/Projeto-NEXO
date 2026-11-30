@@ -4,7 +4,7 @@ import {fmtNum,fmtBRL,pill} from "./core.js";
 
 export function criarContas() {
   const el=id=>document.getElementById(id);
-  let ligado = false;
+  let ligado = false, ordem="score", direcao=-1;
   function render(){
     const minScore = +el("fScore").value, minDeg = +el("fDeg").value;
     const com = el("fCom").value, st = el("fStat").value;
@@ -17,7 +17,11 @@ export function criarContas() {
 
     const lista = [...estado.dados.contas]
       .filter(c => c.score>=minScore && c.degree>=minDeg && (!com||String(c.com)===com) && (!st||c.status===st))
-      .sort((a,b)=>b.score-a.score);
+      .sort((a,b)=>{
+        const va=a[ordem],vb=b[ordem];
+        const comparacao=typeof va==="number"&&typeof vb==="number"?va-vb:String(va??"").localeCompare(String(vb??""),"pt-BR",{numeric:true});
+        return comparacao*direcao;
+      });
 
     el("contasBody").innerHTML = lista.length ? lista.map(c=>`
       <tr class="clickable" data-conta="${c.id}">
@@ -41,6 +45,13 @@ export function criarContas() {
     el("fDeg").max = Math.max(...estado.dados.contas.map(c=>c.degree), 1);
     if(!ligado){
       ligado = true;
+      el("contasHead").addEventListener("click",e=>{
+        const th=e.target.closest("th[data-ordem]");if(!th)return;
+        const nova=th.dataset.ordem;
+        if(ordem===nova)direcao*=-1;
+        else{ordem=nova;direcao=["id","status"].includes(nova)?1:-1;}
+        render();
+      });
       ["fScore","fDeg","fCom","fStat"].forEach(id=>el(id).addEventListener("input", render));
       el("contasResumo").addEventListener("click",e=>{
         const b=e.target.closest("button[data-status]");if(!b)return;

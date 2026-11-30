@@ -111,6 +111,11 @@ export function criarAnimacaoRede(){
       const b=e.target.closest("button[data-animar]");if(!b)return;
       await garantirGrafo();selecionar(b.dataset.animar);
     });
+    $("padroesGrid").addEventListener("click",async e=>{
+      const b=e.target.closest("button[data-animar]");if(!b)return;
+      await garantirGrafo();selecionar(b.dataset.animar);
+      $("animGrafo").scrollIntoView({behavior:reduzir?"auto":"smooth",block:"center"});
+    });
     $("animInicio").addEventListener("click",async()=>{parar();await garantirGrafo();passo=0;atualizar();});
     $("animProximo").addEventListener("click",async()=>{parar();await garantirGrafo();proximo();});
     $("animPlay").addEventListener("click",async()=>{await garantirGrafo();reproduzir();});
