@@ -117,12 +117,12 @@ export function criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara,p
       })});
       const itens=r.previsoes||[];
       painel.className="note "+(r.valida?"":"warn");
-      painel.innerHTML="<strong>"+itens.length+" transação(ões) previstas.</strong><ul style='margin:6px 0 0;padding-left:20px'>"+
+      painel.innerHTML="<strong>"+itens.length+" transação(ões) previstas.</strong><div class='previa-datas'><ul class='previa-regras' style='margin:6px 0 0;padding-left:20px'>"+
         itens.map(p=>{
           const t=p.transacao, v=p.validacao_bancaria;
           const regras=v.regras_acionadas.map(x=>esc(x.regra)+" ("+esc(x.acao)+")").join(", ")||"Sem regra acionada";
-          return "<li>"+esc(t.data)+" — "+(v.valida?"Permitida":"Bloqueada")+" · "+regras+"</li>";
-        }).join("")+"</ul><small>"+esc(r.aviso||"")+"</small>";
+          return "<li class='"+(v.valida?"":"bloqueio")+"'>"+esc(t.data)+" — "+(v.valida?"Permitida":"Bloqueada")+" · "+regras+"</li>";
+        }).join("")+"</ul></div><small>"+esc(r.aviso||"")+"</small>";
     }catch(err){painel.className="note warn";painel.textContent=err.message;}
   }
 
