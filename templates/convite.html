@@ -62,6 +62,19 @@
   document.getElementById("documento").addEventListener("input", e => {
     e.target.value = digitos(e.target.value).slice(0,14);
   });
+  if(tokenAntigo){
+    fetch("/auth/convite?token="+encodeURIComponent(tokenAntigo))
+      .then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.erro||"Convite inválido.");return d;})
+      .then(d=>{
+        convite={email:d.email,token:tokenAntigo};
+        document.getElementById("email").value=d.email;
+        document.getElementById("email").readOnly=true;
+        formValidar.hidden=true;
+        form.hidden=false;
+        estado.textContent="Convite antigo confirmado para "+d.cargo_nome+". Complete seu cadastro.";
+      })
+      .catch(err=>mostrar(err.message,true));
+  }
   formValidar.addEventListener("submit", async e => {
     e.preventDefault();
     const botao=document.getElementById("validar");
