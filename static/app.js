@@ -174,7 +174,7 @@ async function verificarEstadoAdministrador(){
   const painel=el("adminBootstrap");
   try{
     const r=await api("/auth/estado-administracao");
-    estado.podeReivindicarAdmin=!!(r.bootstrap_disponivel && r.email_configurado && r.email_compativel);
+    estado.podeReivindicarAdmin=!!(r.bootstrap_disponivel && (!r.email_configurado || r.email_correspondente));
     painel.hidden=!r.bootstrap_disponivel || !estado.podeReivindicarAdmin;
     el("usuariosAdminConteudo").hidden=!pode("gerenciar_usuarios");
     const botaoUsuarios=document.querySelector('#nav button[data-page="usuarios"]');
@@ -186,7 +186,9 @@ async function verificarEstadoAdministrador(){
     el("adminBootstrapInfo").textContent=!r.email_configurado
       ? "Falta configurar NEXO_ADMIN_EMAIL na Square Cloud. Informe o Gmail que será o proprietário do NEXO."
       : !r.email_compativel
-        ? "Para liberar o administrador, entre com a conta cujo e-mail confirmado é exatamente o Gmail definido em NEXO_ADMIN_EMAIL."
+        ? (r.email_correspondente
+          ? "O Gmail proprietário corresponde à sua conta, mas ainda não foi confirmado. Confirme o endereço de e-mail antes de solicitar o código."
+          : "Entre com a conta cujo e-mail é exatamente o Gmail definido em NEXO_ADMIN_EMAIL.")
         : !r.smtp_configurado
           ? "O Gmail proprietário foi reconhecido, mas faltam variáveis SMTP. Confira SMTP_HOST, SMTP_PORT, SMTP_USER e SMTP_PASSWORD na Square Cloud."
           : "Sua conta corresponde ao Gmail proprietário. Enviaremos um código de segurança para confirmar seu acesso de administrador.";
