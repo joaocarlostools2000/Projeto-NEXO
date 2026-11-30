@@ -140,7 +140,6 @@ export function criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara,p
 
   function init(){
     if(ligado) return; ligado = true;
-    carregarRegras();
     el("simRegras").addEventListener("change",async e=>{
       const campo=e.target.closest("select[data-regra]");if(!campo)return;
       campo.disabled=true;
@@ -173,6 +172,6 @@ export function criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara,p
       const b = e.target.closest("[data-remover]"); if(b) remover(b.dataset.remover);
     });
   }
-  return {init, render, prefill(id){ el("simDe").value = id; }};
+  return {init, render, carregarRegras, prefill(id){ el("simDe").value = id; }};
 }
 
