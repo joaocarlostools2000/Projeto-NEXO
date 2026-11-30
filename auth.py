@@ -257,8 +257,7 @@ def autenticar(documento, senha, ip=None):
     if not linha["email_confirmado"]:
         raise ErroAuth("Confirme seu e-mail antes de entrar. Você pode solicitar um novo link.")
     if linha["bloqueado_ate"] and para_data(linha["bloqueado_ate"]) > agora():
-        raise ErroAuth(f"Muitas tentativas incorretas. Acesso bloqueado até "
-                       f"{para_data(linha['bloqueado_ate']):%H:%M}.")
+        raise ErroAuth("E-mail, CPF/CNPJ ou senha inválidos.")
     if not check_password_hash(linha["senha_hash"], senha or ""):
         falhas = linha["tentativas_falhas"] + 1
         bloqueio = (agora() + timedelta(minutes=BLOQUEIO_MINUTOS)).isoformat() if falhas >= MAX_TENTATIVAS else None
@@ -266,9 +265,7 @@ def autenticar(documento, senha, ip=None):
             c.execute("UPDATE usuarios SET tentativas_falhas = ?, bloqueado_ate = ? WHERE id = ?",
                       (0 if bloqueio else falhas, bloqueio, linha["id"]))
         registrar("login_falhou", doc, f"tentativa {falhas}" + (" (bloqueado)" if bloqueio else ""), ip)
-        if bloqueio:
-            raise ErroAuth(f"Senha incorreta. Acesso bloqueado por {BLOQUEIO_MINUTOS} minutos.")
-        raise ErroAuth(f"Senha incorreta. Restam {MAX_TENTATIVAS - falhas} tentativa(s).")
+        raise ErroAuth("E-mail, CPF/CNPJ ou senha inválidos.")
     with conectar() as c:
         c.execute("UPDATE usuarios SET tentativas_falhas = 0, bloqueado_ate = NULL, ultimo_login = ? WHERE id = ?",
                   (agora().isoformat(), linha["id"]))
