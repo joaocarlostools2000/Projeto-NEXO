@@ -314,6 +314,10 @@
             <tbody id="simLista"></tbody>
           </table></div>
         </div>
+        <div class="card mt" id="simRegrasCard">
+          <div class="card-head"><div><h3>Regras bancárias da simulação</h3><p>Regras fictícias para validar cenários; alterações disponíveis apenas ao administrador.</p></div></div>
+          <div class="table-wrap"><table><thead><tr><th>Regra</th><th>Descrição</th><th>Ação</th></tr></thead><tbody id="simRegras"></tbody></table></div>
+        </div>
         <div class="note warn mt">Como o score usa normalização min-max entre as contas, uma transação grande pode <strong>reduzir</strong> o score de outras contas: o máximo da rede muda e todas são reescaladas.</div>
       </section>
 
@@ -380,12 +384,12 @@
         <div class="card mt">
           <div class="card-head"><div><h3>Pré-visualizar arquivo</h3><p>Arquivos XLSX (abas Contas e Transacoes) ou CSV de transações, até 2 MB</p></div><a class="btn ghost sm" href="/api/importacao/modelo">Baixar modelo XLSX</a></div>
           <div class="card-body">
-            <div class="filters"><div class="field"><label for="impArquivo">Arquivo</label><input id="impArquivo" type="file" accept=".xlsx,.csv"></div><button class="btn" id="impPrevisualizar">Pré-visualizar</button></div>
+            <div class="filters"><div class="field"><label for="impArquivo">Arquivo</label><input id="impArquivo" type="file" accept=".xlsx,.csv"></div><div class="field"><label for="impNome">Nome da importação</label><input id="impNome" type="text" maxlength="255" placeholder="Opcional; usa o nome do arquivo"></div><button class="btn" id="impPrevisualizar">Pré-visualizar</button></div>
             <label class="switch mt"><span>Anonimizar IDs na importação</span><input type="checkbox" id="impMascarar"></label>
             <div id="impResumo" class="mt"></div>
             <div id="impMapa" class="mt"></div>
             <div class="table-wrap mt"><table><thead><tr><th>Linha</th><th>ID</th><th>Origem</th><th>Destino</th><th>Valor</th><th>Validação</th></tr></thead><tbody id="impPrevia"></tbody></table></div>
-            <label class="switch mt"><span>Confirmo que revisei e desejo substituir a base ativa</span><input type="checkbox" id="impAceite"></label>
+            <div id="impConfirmacao"><label class="switch mt"><span>Confirmo que revisei e desejo substituir a base ativa</span><input type="checkbox" id="impAceite"></label></div>
             <button class="btn mt" id="impEnviar" disabled>Confirmar importação</button>
           </div>
         </div>
