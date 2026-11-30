@@ -107,8 +107,9 @@ export function criarAnimacaoRede(){
     return carregando;
   }
   function init(){
-    $("animLista").addEventListener("click",e=>{
-      const b=e.target.closest("button[data-animar]");if(b)selecionar(b.dataset.animar);
+    $("animLista").addEventListener("click",async e=>{
+      const b=e.target.closest("button[data-animar]");if(!b)return;
+      await garantirGrafo();selecionar(b.dataset.animar);
     });
     $("animInicio").addEventListener("click",async()=>{parar();await garantirGrafo();passo=0;atualizar();});
     $("animProximo").addEventListener("click",async()=>{parar();await garantirGrafo();proximo();});
