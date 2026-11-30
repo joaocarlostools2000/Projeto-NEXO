@@ -25,7 +25,7 @@ function renderPrevia(){
       return '<div class="field"><label for="map_'+campo+'">'+esc(rotulos[campo]||campo)+'</label><select id="map_'+campo+'" data-campo="'+campo+'"><option value="">Não mapear</option>'+headers.map(h=>'<option value="'+esc(h)+'" '+(h===selecionado?"selected":"")+'>'+esc(h)+'</option>').join("")+'</select></div>';
     }).join("")+'</div></div>';
   }).join("");
-  $("impPrevia").innerHTML=previa.previa.map((t,i)=>'<tr><td>'+(i+2)+'</td><td>'+esc(t.id_transacao)+'</td><td>'+esc(t.conta_origem)+'</td><td>'+esc(t.conta_destino)+'</td><td>'+fmtBRL(t.valor)+'</td><td>✔ válida</td></tr>').join("")+previa.erros_transacoes.map(e=>'<tr><td>'+e.linha+'</td><td colspan="5">'+esc(e.erro)+'</td></tr>').join("")+previa.erros_contas.map(e=>'<tr><td>'+e.linha+'</td><td colspan="5">'+esc(e.erro)+'</td></tr>').join("");
+  $("impPrevia").innerHTML=previa.previa.map((t,i)=>'<tr><td>'+(i+2)+'</td><td>'+esc(t.id_transacao)+'</td><td>'+esc(t.conta_origem)+'</td><td>'+esc(t.conta_destino)+'</td><td>'+fmtBRL(t.valor)+'</td><td class="imp-ok">✔ válida</td></tr>').join("")+previa.erros_transacoes.map(e=>'<tr><td>'+e.linha+'</td><td colspan="5">'+esc(e.erro)+'</td></tr>').join("")+previa.erros_contas.map(e=>'<tr><td>'+e.linha+'</td><td colspan="5">'+esc(e.erro)+'</td></tr>').join("");
   $("impEnviar").disabled=!previa.valido||!$("impAceite").checked;
 }
 async function previsualizar(){
