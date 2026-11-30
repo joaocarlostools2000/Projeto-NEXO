@@ -207,7 +207,7 @@ async function init(){
     const inicio=e.target.closest("[data-ini]");
     if(inicio){
       const hoje=new Date(),mes=String(hoje.getMonth()+1).padStart(2,"0");
-      el("fIni").value=hoje.getFullYear()+"-"+mes+"-01";el("fFim").value=hoje.toISOString().slice(0,10);
+      el("fIni").value=hoje.getFullYear()+"-"+mes+"-01";el("fFim").value=hoje.getFullYear()+"-"+mes+"-"+String(hoje.getDate()).padStart(2,"0");
     }
   });
   el("fLimpar").addEventListener("click",async()=>{
