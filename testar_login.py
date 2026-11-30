@@ -17,7 +17,7 @@ import db
 db.SQLITE = Path(tempfile.mkdtemp()) / "teste.db"
 import auth
 import app as servidor  # noqa: E402  (importa depois de trocar o banco)
-from app.server import BASE_CONTAS, google_oidc  # noqa: E402
+from app.server import BASE_CONTAS, BASE_TRANSACOES, google_oidc  # noqa: E402
 import app.server as server_mod  # noqa: E402
 import envio_email      # noqa: E402
 from banco import backup as modulo_backup  # noqa: E402
