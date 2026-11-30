@@ -311,13 +311,18 @@ bootstrap_client = cliente()
 assert bootstrap_client.post("/auth/entrar", headers=H, json={
     "documento": bootstrap_user["documento"], "senha": "Bootstrap123"
 }).status_code == 200
-with patch.dict(os.environ, {"NEXO_ADMIN_BOOTSTRAP_TOKEN": "NEXO-CHAVE-SEGURA-DE-TESTE-32-CARACTERES"}):
+with patch.dict(os.environ, {"NEXO_ADMIN_EMAIL": "bootstrap@nexo.test"}):
     estado_bootstrap = bootstrap_client.get("/auth/estado-administracao").get_json()
-    assert estado_bootstrap["bootstrap_disponivel"] and estado_bootstrap["token_configurado"]
+    assert estado_bootstrap["bootstrap_disponivel"] and estado_bootstrap["email_configurado"]
+    assert estado_bootstrap["email_compativel"]
+    envio_codigo = bootstrap_client.post("/auth/solicitar-codigo-primeiro-administrador", headers=H, json={})
+    assert envio_codigo.status_code == 200
+    codigo_admin = re.search(r"código de segurança é: (\d{8})", enviados[-1][1]).group(1)
+    codigo_errado = "00000000" if codigo_admin != "00000000" else "00000001"
     assert bootstrap_client.post("/auth/ativar-primeiro-administrador", headers=H,
-                                 json={"token": "errado"}).status_code == 403
+                                 json={"codigo": codigo_errado}).status_code == 403
     ativacao = bootstrap_client.post("/auth/ativar-primeiro-administrador", headers=H,
-                                     json={"token": "NEXO-CHAVE-SEGURA-DE-TESTE-32-CARACTERES"})
+                                     json={"codigo": codigo_admin})
     assert ativacao.status_code == 200 and ativacao.get_json()["usuario"]["cargo"] == "administrador"
     assert bootstrap_client.get("/auth/estado-administracao").get_json()["bootstrap_disponivel"] is False
 
