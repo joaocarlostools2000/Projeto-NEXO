@@ -33,17 +33,16 @@ use `iniciar.bat` ou `iniciar.sh`.
    `python envio_email.py seu@email.com`.
 2. **Administrador inicial local:** `python criar_admin.py` (pede CPF/CNPJ, nome, e-mail e senha).
 
-### Primeiro administrador na Square Cloud
+### Acesso do administrador proprietário na Square Cloud
 
-Se a conta já foi criada como Visualizador e ainda não existe administrador ativo:
+1. Nas variáveis de ambiente, configure `NEXO_ADMIN_EMAIL` com o Gmail confirmado da conta que será a proprietária do NEXO.
+2. Configure o SMTP do Gmail: `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_SECURITY=starttls`, `SMTP_USER` com o mesmo Gmail e `SMTP_PASSWORD` com uma senha de app do Google. `SMTP_FROM` pode ser somente o endereço Gmail.
+3. Entre no NEXO com a conta cadastrada usando exatamente esse Gmail.
+4. Abra **Usuários e cargos**. A área **Acesso administrativo do proprietário** permite solicitar o código de 8 dígitos enviado ao Gmail e ativar o cargo de Administrador.
+5. O código expira em 10 minutos, é de uso único e fica vinculado à sessão que o solicitou. A ativação do proprietário também funciona se outro administrador já existir.
+6. Depois de ativar, as abas e permissões de administrador são liberadas. Na mesma tela, convide usuários por e-mail, selecione cargos, altere permissões e consulte a matriz de acesso.
 
-1. No painel da Square Cloud, adicione a variável `NEXO_ADMIN_BOOTSTRAP_TOKEN` com um segredo aleatório de pelo menos 32 caracteres.
-2. Entre no NEXO com a conta que deverá ser a administradora. O painel de ativação inicial aparecerá se ainda não houver administrador ativo.
-3. Informe o mesmo segredo no painel e clique em **Ativar meu perfil de administrador**.
-4. Depois da ativação, remova `NEXO_ADMIN_BOOTSTRAP_TOKEN` das variáveis da Square Cloud. O código é de uso único e a ativação fica registrada no banco.
-5. Na tela **Usuários e cargos**, convide pessoas por e-mail e selecione Visualizador, Auditor, Analista ou Administrador. Também é possível alterar o cargo e desativar usuários existentes.
-
-A ativação inicial não promove automaticamente um usuário sem segredo: isso evita que alguém crie uma conta pública e obtenha privilégios administrativos. Se já existir um administrador ativo, ele deverá conceder os acessos pela tela de usuários.
+A promoção só é autorizada para a conta cujo e-mail confirmado corresponde a `NEXO_ADMIN_EMAIL`, após validar o código enviado para esse endereço. Não use a senha normal do Gmail no SMTP; use uma senha de app.
 
 **Atalho:** dê dois cliques em `iniciar.bat` (Windows) ou execute `./iniciar.sh` (Linux/Mac).
 Depois abra **http://127.0.0.1:5000**.
