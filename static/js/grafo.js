@@ -35,7 +35,9 @@ export async function criarGrafo(container, {estado, aoSelecionar, aoSobrevoar, 
       {selector:"node:active",style:{"overlay-opacity":0.12,"overlay-color":corTexto}},
       {selector:"edge",style:{
         "width":"data(largura)","line-color":"data(cor)","target-arrow-color":"data(cor)",
-        "target-arrow-shape":"triangle","curve-style":"bezier","arrow-scale":0.85,
+        "target-arrow-shape":"triangle","source-arrow-shape":"none",
+        "curve-style":"unbundled-bezier","control-point-distances":"data(curva)",
+        "control-point-weights":0.5,"arrow-scale":0.85,
         "line-style":"data(estilo)","opacity":"data(opacidade)"
       }},
       {selector:".apagado",style:{"opacity":0.13}},
@@ -48,6 +50,11 @@ export async function criarGrafo(container, {estado, aoSelecionar, aoSobrevoar, 
   function corNo(n) {
     if(n.simulada) return "#1E7A5A";
     if(corPor==="com") return CORES[paleta][(Math.max(1,n.com)-1)%CORES[paleta].length];
+    if(corPor==="risco"){
+      const r=(estado.dados.risco?.contas||[]).find(x=>x.conta===n.conta);
+      return corRisco(r?.nivel);
+    }
+    if(corPor==="papel") return corPapel(n.titular);
     return corStatus(n.status);
   }
   function formaNo(_n) { return "ellipse"; }
@@ -58,20 +65,23 @@ export async function criarGrafo(container, {estado, aoSelecionar, aoSobrevoar, 
       group:"nodes",
       data:{
         id:String(c.id), conta:String(c.id), rotulo:rotulos?String(c.degree):"",
-        grau:c.degree, score:c.score, status:c.status, com:c.com,
+        grau:c.degree, score:c.score, status:c.status, com:c.com, titular:c.titular,
         entrada:c.entrada, saida:c.saida, flow:c.flow, betw:c.betw, close:c.close,
         cor:corNo(c), forma:formaNo(c), tamanho:Math.max(22,Math.min(42,18+(c.degree||0)*1.4)),
       },
       position:{x:posicaoInicial(c,d),y:posicaoInicialY(c,d)}
     }));
+    const pares=new Set(d.rede.arestas.map(a=>a.de+">"+a.para));
     const arestas=d.rede.arestas.map((a,i)=>{
       const sim=simuladas.has(a.de+">"+a.para);
+      const reversa=pares.has(a.para+">"+a.de);
+      const curva=reversa?(String(a.de)<String(a.para)?30:-30):0;
       const status=[estado.porId[a.de]?.status,estado.porId[a.para]?.status];
       const cor=sim?"#1E7A5A":status.includes("Alta relevância")?"#C2263C":status.includes("Em análise")?"#D99311":corLinha;
       const maxValor=Math.max(1,...d.rede.arestas.map(e=>e.valor_total||0));
       const op=focoCom && String(estado.porId[a.de]?.com)!==focoCom && String(estado.porId[a.para]?.com)!==focoCom ? 0.12 : 0.82;
       return {group:"edges",data:{id:"ligacao-"+i,source:String(a.de),target:String(a.para),
-        cor,largura:1+Math.min(3.2,3.2*(a.valor_total||0)/maxValor),
+        cor,curva,largura:1+Math.min(3.2,3.2*(a.valor_total||0)/maxValor),
         estilo:sim?"dashed":"solid",opacidade:op,quantidade:a.quantidade,valor:a.valor_total,simulada:sim}};
     });
     return [...nos,...arestas];
