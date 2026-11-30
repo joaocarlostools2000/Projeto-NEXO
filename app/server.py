@@ -534,8 +534,9 @@ def hash_codigo_admin(codigo):
 def auth_estado_administracao():
     eu = usuario_atual()
     destino = email_admin_inicial()
-    email_compativel = bool(eu and eu.get("email_confirmado")
-                            and eu.get("email", "").casefold() == destino.casefold())
+    email_correspondente = bool(eu and destino
+                                 and eu.get("email", "").casefold() == destino.casefold())
+    email_compativel = bool(email_correspondente and eu.get("email_confirmado"))
     cfg = carregar_configuracao(PASTA)
     smtp_configurado = all(str(cfg.get(chave, "")).strip()
                            for chave in ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD"))
@@ -545,8 +546,8 @@ def auth_estado_administracao():
     # exclusivamente ao endereço definido pelo operador em NEXO_ADMIN_EMAIL.
     disponivel = bool(eu and eu.get("cargo") != "administrador" and eu.get("ativo"))
     return jsonify({"administrador_ativo": administrador_ativo, "bootstrap_disponivel": disponivel,
-                    "email_configurado": bool(destino), "email_compativel": email_compativel,
-                    "smtp_configurado": smtp_configurado,
+                    "email_configurado": bool(destino), "email_correspondente": email_correspondente,
+                    "email_compativel": email_compativel, "smtp_configurado": smtp_configurado,
                     "administrador_atual": bool(eu and eu.get("cargo") == "administrador")})
 
 
