@@ -188,11 +188,11 @@
           <div class="card mt" id="animacaoRede">
             <div class="card-head"><div><h3>Como uma movimentação acontece</h3><p>Animação explicativa: transação, cadeia de repasse e fluxo nos dois sentidos</p></div></div>
             <div class="card-body">
-              <div class="filters" id="animLista" role="tablist" aria-label="Exemplos de movimentação">
-                <button class="btn ghost sm on" type="button" data-animar="transacao">Transação</button>
-                <button class="btn ghost sm" type="button" data-animar="repasse">Cadeia de repasse</button>
-                <button class="btn ghost sm" type="button" data-animar="ida-volta">Dois sentidos</button>
-              </div>
+              <ul class="anim-tabs" id="animLista" role="tablist" aria-label="Exemplos de movimentação">
+                <li class="on"><button class="btn ghost sm" type="button" data-animar="transacao">Transação</button></li>
+                <li><button class="btn ghost sm" type="button" data-animar="repasse">Cadeia de repasse</button></li>
+                <li><button class="btn ghost sm" type="button" data-animar="ida-volta">Dois sentidos</button></li>
+              </ul>
               <div id="animGrafo" class="anim-grafo" role="img" aria-label="Animação explicativa da movimentação entre contas"></div>
               <div class="filters mt">
                 <button class="btn ghost sm" type="button" id="animInicio">Reiniciar</button>
