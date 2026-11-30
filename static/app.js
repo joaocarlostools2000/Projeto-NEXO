@@ -99,7 +99,7 @@ const detalheConta = criarDetalheConta({estado, charts, fmtData, fmtBRL, fmtNum,
 /* ---------------------------------------------------------
    9. SIMULADOR
    --------------------------------------------------------- */
-const simulador = criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara});
+const simulador = criarSimulador({api,ui,dashboard,rede,contas,transacoes,irPara,pode,esc});
 
 /* ---------------------------------------------------------
    10. RELATÓRIOS E ARQUITETURA
