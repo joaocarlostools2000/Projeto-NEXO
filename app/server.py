@@ -575,11 +575,13 @@ def auth_solicitar_codigo_primeiro_administrador():
     session["admin_bootstrap_tentativas"] = 0
     try:
         envio_email.enviar_codigo_admin(destino, eu["nome"], codigo, 10)
-    except envio_email.ErroEmail:
+    except envio_email.ErroEmail as erro:
         for chave in ("admin_bootstrap_hash", "admin_bootstrap_expira", "admin_bootstrap_uid"):
             session.pop(chave, None)
-        auth.registrar("admin_bootstrap_email_falhou", eu["documento"], destino, request.remote_addr)
-        return erro_auth("Não foi possível enviar o código. Confira a configuração SMTP do Gmail.", 503)
+        auth.registrar("admin_bootstrap_email_falhou", eu["documento"], str(erro), request.remote_addr)
+        # A mensagem contém somente a resposta técnica do servidor SMTP; nunca
+        # inclui nem registra a senha de aplicativo configurada.
+        return erro_auth(f"Falha no envio do código por SMTP: {erro}", 503)
     auth.registrar("admin_bootstrap_codigo_enviado", eu["documento"],
                    "Código enviado ao e-mail administrativo configurado", request.remote_addr)
     nome, dominio = destino.split("@", 1)
