@@ -307,8 +307,12 @@ def criar_token_confirmacao(usuario_id):
 
 
 def criar_token_confirmacao_documento(documento):
-    doc, _ = validar_documento(documento)
-    linha = buscar_por_documento(doc)
+    identificador=str(documento or "").strip()
+    if "@" in identificador:
+        linha=buscar_por_email(identificador)
+    else:
+        doc, _ = validar_documento(identificador)
+        linha = buscar_por_documento(doc)
     if linha is None or not linha["ativo"] or linha["email_confirmado"]:
         return None, None
     return linha, criar_token_confirmacao(linha["id"])
