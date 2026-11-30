@@ -81,23 +81,6 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
           tip.style.left=(event.clientX+14)+"px";tip.style.top=(event.clientY+14)+"px";tip.style.opacity=1;
         }
       });
-      // Controles ficam fora do canvas e usam listeners explícitos para não depender
-      // de propriedades onclick que podem ser sobrescritas por outros módulos.
-      const acaoZoom = (id, acao) => {
-        const botao = el(id);
-        if (!botao || botao.dataset.nexoZoomLigado === "1") return;
-        botao.dataset.nexoZoomLigado = "1";
-        botao.addEventListener("click", evento => {
-          evento.preventDefault();
-          evento.stopPropagation();
-          if (!grafo) return;
-          grafo.cy.resize();
-          acao();
-        });
-      };
-      acaoZoom("zIn", () => grafo.aproximar());
-      acaoZoom("zOut", () => grafo.afastar());
-      acaoZoom("zFit", () => grafo.ajustar());
       el("swLabels").onclick=()=>{
         mostrarRotulos=!mostrarRotulos;
         el("swLabels").classList.toggle("on",mostrarRotulos);
@@ -134,6 +117,28 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
 
   function interacoes(){
     if(ligado)return;
+    // Os controles são ligados independentemente da criação do grafo.
+    // Assim, um clique rápido também aguarda a instância ficar pronta.
+    const ligarZoom=(id,metodo)=>{
+      const botao=el(id);
+      if(!botao||botao.dataset.nexoZoomLigado==="1")return;
+      botao.dataset.nexoZoomLigado="1";
+      botao.addEventListener("click",async evento=>{
+        evento.preventDefault();
+        evento.stopPropagation();
+        try{
+          const instancia=await garantirGrafo();
+          await new Promise(resolve=>requestAnimationFrame(resolve));
+          instancia.cy.resize();
+          instancia[metodo]();
+        }catch(erro){
+          ui.toast("Não foi possível ajustar a visualização: "+esc(erro.message),true);
+        }
+      });
+    };
+    ligarZoom("zIn","aproximar");
+    ligarZoom("zOut","afastar");
+    ligarZoom("zFit","ajustar");
     el("redeTabs").addEventListener("click",async e=>{
       const b=e.target.closest("button[data-tab]");if(!b)return;
       [...el("redeTabs").children].forEach(x=>x.classList.toggle("active",x===b));
