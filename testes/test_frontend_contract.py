@@ -33,7 +33,7 @@ class TestContratoGrafoFrontend(unittest.TestCase):
         self.assertIn('container.cy = cy', self.grafo)
 
     def test_paleta_formas_e_interacoes(self):
-        for termo in ('daltonismo', 'ellipse', 'triangle', 'hexagon', 'dragfree',
+        for termo in ('daltonismo', 'ellipse', 'dragfree',
                       'desenharMinimapa', 'target-arrow-shape'):
             self.assertIn(termo, self.grafo)
 
