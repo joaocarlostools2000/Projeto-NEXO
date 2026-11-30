@@ -75,9 +75,23 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
           tip.style.left=(event.clientX+14)+"px";tip.style.top=(event.clientY+14)+"px";tip.style.opacity=1;
         }
       });
-      el("zIn").onclick=()=>grafo.aproximar();
-      el("zOut").onclick=()=>grafo.afastar();
-      el("zFit").onclick=()=>grafo.ajustar();
+      // Controles ficam fora do canvas e usam listeners explícitos para não depender
+      // de propriedades onclick que podem ser sobrescritas por outros módulos.
+      const acaoZoom = (id, acao) => {
+        const botao = el(id);
+        if (!botao || botao.dataset.nexoZoomLigado === "1") return;
+        botao.dataset.nexoZoomLigado = "1";
+        botao.addEventListener("click", evento => {
+          evento.preventDefault();
+          evento.stopPropagation();
+          if (!grafo) return;
+          grafo.cy.resize();
+          acao();
+        });
+      };
+      acaoZoom("zIn", () => grafo.aproximar());
+      acaoZoom("zOut", () => grafo.afastar());
+      acaoZoom("zFit", () => grafo.ajustar());
       el("swLabels").onclick=()=>{
         mostrarRotulos=!mostrarRotulos;
         el("swLabels").classList.toggle("on",mostrarRotulos);
@@ -259,8 +273,13 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
     await garantirGrafo();
     if(!estado.dados)return;
     grafo.configurar({corPor,focoCom,paleta,rotulos:mostrarRotulos});
+    // A página já está ativa; aguarda o layout do navegador para medir o container
+    // com dimensões reais antes de calcular o layout e o enquadramento.
+    await new Promise(resolve => requestAnimationFrame(resolve));
     grafo.cy.resize();
     grafo.atualizar();
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    grafo.ajustar();
   }
   function redesenhar(){
     if(!grafo)return;
