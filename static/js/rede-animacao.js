@@ -1,6 +1,4 @@
 /* Animações didáticas da rede: não representam transações reais. */
-import cytoscape from "../vendor/cytoscape/cytoscape.esm.min.mjs";
-
 export function criarAnimacaoRede(){
   const $=id=>document.getElementById(id);
   const sequencias={
@@ -35,7 +33,7 @@ export function criarAnimacaoRede(){
       ]
     }
   };
-  let cy=null, atual="transacao", passo=0, timer=null;
+  let cy=null, carregando=null, atual="transacao", passo=0, timer=null;
   const reduzir=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches||false;
   function parar(){
     if(timer!==null){window.clearInterval(timer);timer=null;}
@@ -58,6 +56,7 @@ export function criarAnimacaoRede(){
     cy.resize();cy.fit(undefined,55);
   }
   function montar(){
+    if(!cy)return;
     const seq=sequencias[atual];
     cy.elements().remove();
     cy.add([
@@ -86,7 +85,11 @@ export function criarAnimacaoRede(){
       else proximo();
     },1800);
   }
-  function init(){
+  async function garantirGrafo(){
+    if(cy)return cy;
+    if(carregando)return carregando;
+    carregando=(async()=>{
+    const {default:cytoscape}=await import("../vendor/cytoscape/cytoscape.esm.min.mjs");
     const container=$("animGrafo");
     cy=cytoscape({
       container,elements:[],minZoom:0.7,maxZoom:1.5,
@@ -97,14 +100,21 @@ export function criarAnimacaoRede(){
       layout:{name:"preset",fit:true,padding:40}
     });
     container.cy=cy;
+    montar();
+    carregando=null;
+    return cy;
+    })().catch(erro=>{carregando=null;$("animDescricao").textContent="Não foi possível carregar a animação: "+erro.message;throw erro;});
+    return carregando;
+  }
+  function init(){
     $("animLista").addEventListener("click",e=>{
       const b=e.target.closest("button[data-animar]");if(b)selecionar(b.dataset.animar);
     });
-    $("animInicio").addEventListener("click",()=>{parar();passo=0;atualizar();});
-    $("animProximo").addEventListener("click",()=>{parar();proximo();});
-    $("animPlay").addEventListener("click",reproduzir);
+    $("animInicio").addEventListener("click",async()=>{parar();await garantirGrafo();passo=0;atualizar();});
+    $("animProximo").addEventListener("click",async()=>{parar();await garantirGrafo();proximo();});
+    $("animPlay").addEventListener("click",async()=>{await garantirGrafo();reproduzir();});
     window.addEventListener("resize",()=>cy?.resize());
-    montar();
+    window.addEventListener("nexo:page",e=>{if(e.detail==="rede")garantirGrafo();});
   }
   return {init,selecionar,parar};
 }
