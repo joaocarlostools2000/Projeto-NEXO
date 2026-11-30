@@ -816,6 +816,28 @@ def api_resultados():
     try:
         with trava:
             dados = resultados_com_filtros(request.args) if filtros else resultados(dias_param())
+            simuladas = simuladas_usuario()
+            if "simulacao" not in dados:
+                referencia = max(
+                    (date.fromisoformat(t["data"]) for t in [*BASE_TRANSACOES, *[
+                        {"data": x["data"]} for x in simuladas
+                    ]]),
+                    default=date.today(),
+                )
+                dados["versao_motor"] = main.VERSAO_MOTOR
+                dados["simulacao"] = {
+                    "periodo_dias": dias_param(),
+                    "data_referencia": referencia.isoformat(),
+                    "transacoes_simuladas": len(simuladas),
+                    "lista_simuladas": [dict(x) for x in simuladas],
+                    "total_base_original": len(BASE_TRANSACOES),
+                    "tipos_transacao": sorted({t["tipo"] for t in BASE_TRANSACOES}),
+                    "pesos": main.PESOS,
+                    "fonte_dados": FONTE_DADOS,
+                    "mysql": db.usando_mysql(),
+                    "limiares": {"analise": main.LIMIAR_ANALISE, "alta": main.LIMIAR_ALTA},
+                }
+            dados["simulacao"]["atualizado_em"] = datetime.now().astimezone().isoformat(timespec="seconds")
             dados["risco"] = avaliar_risco(dados, parametros_risco)
             simuladas = simuladas_usuario()
             instituicoes = atribuir_instituicoes(BASE_CONTAS, [
