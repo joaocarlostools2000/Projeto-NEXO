@@ -7,6 +7,10 @@ const CORES = {
 };
 const corStatus = status => status==="Alta relevância" ? "#C2263C"
   : status==="Em análise" ? "#D99311" : status==="Revisar" ? "#0E8A9A" : "#1B5FA8";
+const corRisco = nivel => /alto|cr[ií]tico/i.test(String(nivel||"")) ? "#C2263C"
+  : /m[eé]dio|moderado/i.test(String(nivel||"")) ? "#D99311"
+  : /baixo/i.test(String(nivel||"")) ? "#0E8A9A" : "#1E7A5A";
+const corPapel = titular => /jur[ií]dica|empresa|pj/i.test(String(titular||"")) ? "#7B4FC4" : "#1B5FA8";
 
 export async function criarGrafo(container, {estado, aoSelecionar, aoSobrevoar, aoMover}={}) {
   const modulo = await import("../vendor/cytoscape/cytoscape.esm.min.mjs");
@@ -137,7 +141,12 @@ export async function criarGrafo(container, {estado, aoSelecionar, aoSobrevoar, 
     cy.edges().forEach(e=>{const a=e.source().position(),b=e.target().position();ctx.beginPath();ctx.moveTo(sx(a.x),sy(a.y));ctx.lineTo(sx(b.x),sy(b.y));ctx.stroke();});
     ns.forEach(n=>{const p=n.position();ctx.beginPath();ctx.arc(sx(p.x),sy(p.y),2.8,0,Math.PI*2);ctx.fillStyle=n.style("background-color");ctx.fill();});
   }
-  cy.on("tap","node",evt=>aoSelecionar?.(evt.target.data("conta")));
+  cy.on("tap","node",evt=>{
+    const no=evt.target;
+    cy.nodes().unselect();
+    no.select();
+    aoSelecionar?.(no.data("conta"));
+  });
   cy.on("mouseover","node",evt=>aoSobrevoar?.(evt.target.data(),evt.originalEvent));
   cy.on("mouseout","node",()=>aoSobrevoar?.(null));
   cy.on("dragfree","node",guardarPosicoes);

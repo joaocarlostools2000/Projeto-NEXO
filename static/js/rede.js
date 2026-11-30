@@ -78,6 +78,12 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
       el("zIn").onclick=()=>grafo.aproximar();
       el("zOut").onclick=()=>grafo.afastar();
       el("zFit").onclick=()=>grafo.ajustar();
+      el("swLabels").onclick=()=>{
+        mostrarRotulos=!mostrarRotulos;
+        el("swLabels").classList.toggle("on",mostrarRotulos);
+        el("swLabels").setAttribute("aria-pressed",String(mostrarRotulos));
+        grafo.configurar({rotulos:mostrarRotulos});
+      };
       el("corPor").onchange=e=>{corPor=e.target.value;grafo.configurar({corPor});legenda();};
       el("focoCom").onchange=e=>{focoCom=e.target.value;grafo.configurar({focoCom});};
       el("paleta").onchange=e=>{paleta=e.target.value;grafo.configurar({paleta});legenda();};
