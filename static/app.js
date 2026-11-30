@@ -166,6 +166,60 @@ async function init(){
   el("nav").addEventListener("click", e=>{
     const b = e.target.closest("button[data-page]"); if(b) irPara(b.dataset.page);
   });
+  const filtrosPainel=el("filtrosPainel");
+  const atualizarResumoFiltros=()=>{
+    const qtd=Number(!!estado.filtroInicio)+Number(!!estado.filtroFim)+Number(!!el("fComunidade").value);
+    el("filtrosQtd").textContent=String(qtd);
+    el("filtrosAviso").textContent=qtd
+      ? "Filtros ativos: "+(estado.filtroInicio||"sem início")+" até "+(estado.filtroFim||"sem fim")+
+        (el("fComunidade").value?" · comunidade "+el("fComunidade").value:"")+
+        ". Datas afetam a análise; comunidade afeta o ranking."
+      : "Nenhum filtro avançado ativo. A comunidade filtra somente o ranking de contas.";
+  };
+  el("btnFiltros").addEventListener("click",()=>{
+    filtrosPainel.hidden=!filtrosPainel.hidden;
+    el("btnFiltros").setAttribute("aria-expanded",String(!filtrosPainel.hidden));
+    if(!filtrosPainel.hidden){
+      el("fIni").value=estado.filtroInicio||"";
+      el("fFim").value=estado.filtroFim||"";
+      el("fComunidade").innerHTML='<option value="">Todas</option>'+estado.dados.comunidades.map(c=>'<option value="'+c.id+'">Comunidade '+c.id+'</option>').join("");
+      el("fComunidade").value=el("fCom").value||"";
+      atualizarResumoFiltros();
+    }
+  });
+  el("formFiltros").addEventListener("submit",async e=>{
+    e.preventDefault();el("fErro").textContent="";
+    const ini=el("fIni").value,fim=el("fFim").value;
+    if(ini&&fim&&ini>fim){el("fErro").textContent="A data inicial não pode ser posterior à data final.";return;}
+    estado.filtroInicio=ini;estado.filtroFim=fim;estado.periodo=0;
+    el("periodSelect").value="0";el("periodStart").value=ini;el("periodEnd").value=fim;
+    el("fCom").value=el("fComunidade").value;
+    try{await carregar();contas.render();atualizarRotuloPeriodo();atualizarResumoFiltros();}
+    catch(err){el("fErro").textContent=err.message;}
+  });
+  el("filtrosPainel").addEventListener("click",e=>{
+    const atalho=e.target.closest("[data-atalho]");
+    if(atalho){
+      estado.periodo=Number(atalho.dataset.atalho);estado.filtroInicio=estado.filtroFim="";
+      el("periodSelect").value=String(estado.periodo);el("periodStart").value=el("periodEnd").value="";
+      el("fIni").value=el("fFim").value="";atualizarRotuloPeriodo();atualizarResumoFiltros();
+    }
+    const inicio=e.target.closest("[data-ini]");
+    if(inicio){
+      const hoje=new Date(),mes=String(hoje.getMonth()+1).padStart(2,"0");
+      el("fIni").value=hoje.getFullYear()+"-"+mes+"-01";el("fFim").value=hoje.toISOString().slice(0,10);
+    }
+  });
+  el("fLimpar").addEventListener("click",async()=>{
+    estado.filtroInicio=estado.filtroFim="";estado.periodo=0;el("periodSelect").value="0";
+    el("periodStart").value=el("periodEnd").value=el("fIni").value=el("fFim").value="";
+    el("fComunidade").value="";el("fCom").value="";
+    try{await carregar();contas.init();atualizarRotuloPeriodo();atualizarResumoFiltros();}
+    catch(err){el("fErro").textContent=err.message;}
+  });
+  el("limparVisual").addEventListener("click",()=>{
+    el("fComunidade").value="";el("fCom").value="";contas.render();rede.limparFoco();atualizarResumoFiltros();
+  });
   // data-conta abre o detalhe; data-goto navega; data-simular pré-preenche o simulador
   document.addEventListener("click", e=>{
     const fechar = e.target.closest("[data-close]");
