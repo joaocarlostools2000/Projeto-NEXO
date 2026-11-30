@@ -5,9 +5,15 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
   let corPor="status", focoCom="", paleta="padrao", mostrarRotulos=true;
 
   function legenda(){
-    el("legenda").innerHTML = corPor==="com"
-      ? estado.dados.comunidades.map(c=>'<span><i style="background:'+corCom(c.id)+'"></i>Comunidade '+c.id+'</span>').join("")
-      : '<span><i style="background:var(--blue)"></i>Normal / Revisar</span><span><i style="background:var(--amber)"></i>Em análise</span><span><i style="background:var(--red)"></i>Alta relevância estrutural</span><span><i style="background:var(--green)"></i>Conexão simulada</span>';
+    if(corPor==="com"){
+      el("legenda").innerHTML=estado.dados.comunidades.map(c=>'<span><i style="background:'+corCom(c.id)+'"></i>Comunidade '+c.id+'</span>').join("");
+    }else if(corPor==="risco"){
+      el("legenda").innerHTML='<span><i style="background:#C2263C"></i>Risco alto</span><span><i style="background:#D99311"></i>Risco moderado</span><span><i style="background:#0E8A9A"></i>Risco baixo</span><span><i style="background:#1E7A5A"></i>Sem indícios nas regras</span>';
+    }else if(corPor==="papel"){
+      el("legenda").innerHTML='<span><i style="background:#1B5FA8"></i>Pessoa física</span><span><i style="background:#7B4FC4"></i>Pessoa jurídica</span>';
+    }else{
+      el("legenda").innerHTML='<span><i style="background:var(--blue)"></i>Normal / Revisar</span><span><i style="background:var(--amber)"></i>Em análise</span><span><i style="background:var(--red)"></i>Alta relevância estrutural</span><span><i style="background:var(--green)"></i>Conexão simulada</span>';
+    }
   }
 
   function painel(id){
@@ -17,6 +23,7 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
     const unicos=l=>[...new Set(l)].join(", ")||"—";
     ui.drawer('Conta '+c.id, `
       <div style="margin-bottom:14px">${pill(c.status)} <span style="font-size:12px;color:var(--ink-3)">${esc(c.titular)}</span></div>
+      <p style="font-size:12.5px;color:var(--ink-2)">Instituição fictícia: <strong>${esc(estado.dados.bancario?.instituicoes?.[c.id]||"Não atribuída")}</strong><br>Data de abertura: <strong>${esc(c.data_abertura||"Não informada")}</strong></p>
       <div class="grid g2" style="gap:10px">
         ${[["Score",fmtNum(c.score,1)],["Ranking","#"+c.ranking],["Degree",c.degree],["Comunidade",c.com],["Betweenness",fmtNum(c.betw,3)],["Closeness",fmtNum(c.close,3)]]
           .map(([k,v])=>`<div class="kpi" style="padding:12px 14px;box-shadow:none"><h4>${k}</h4><div class="val" style="font-size:22px">${v}</div></div>`).join("")}
@@ -93,6 +100,21 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
       if(b.dataset.tab==="grafo"&&grafo){grafo.cy.resize();grafo.ajustar();}
     });
     el("matSel").addEventListener("change",matrizes);
+    el("comunidadesGrid").addEventListener("click", async e=>{
+      const botao=e.target.closest("button[data-comunidade]");
+      if(!botao)return;
+      focoCom=String(botao.dataset.comunidade);
+      previewComunidade(focoCom);
+      corPor="com";
+      el("focoCom").value=focoCom;
+      el("corPor").value="com";
+      await garantirGrafo();
+      grafo.configurar({corPor,focoCom,paleta,rotulos:mostrarRotulos});
+      legenda();
+      const aba=el("redeTabs").querySelector('button[data-tab="grafo"]');
+      aba.click();
+      grafo.ajustar();
+    });
     ligado=true;
   }
 
@@ -135,11 +157,24 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
       }).join("");
   }
 
+  function previewComunidade(id){
+    const grupo=estado.dados.comunidades.find(c=>String(c.id)===String(id));
+    if(!grupo){el("grafoCom").innerHTML='<p class="empty">Selecione uma comunidade para visualizar suas conexões.</p>';return;}
+    const ids=grupo.contas.slice(0,18), total=Math.max(1,ids.length);
+    const pos=Object.fromEntries(ids.map((conta,i)=>[conta,{x:220+Math.cos(i/total*Math.PI*2)*150,y:130+Math.sin(i/total*Math.PI*2)*88}]));
+    const arestas=estado.dados.rede.arestas.filter(a=>pos[a.de]&&pos[a.para]);
+    el("grafoCom").innerHTML='<svg viewBox="0 0 440 260" role="img" aria-label="Comunidade '+esc(grupo.id)+' com '+ids.length+' contas">'+
+      '<defs><marker id="seta-com-preview" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#8193A8"/></marker></defs>'+
+      arestas.map(a=>'<line x1="'+pos[a.de].x+'" y1="'+pos[a.de].y+'" x2="'+pos[a.para].x+'" y2="'+pos[a.para].y+'" stroke="#8193A8" stroke-width="1.5" marker-end="url(#seta-com-preview)"/>').join("")+
+      ids.map(id=>'<circle cx="'+pos[id].x+'" cy="'+pos[id].y+'" r="15" fill="'+corCom(grupo.id)+'"/><text x="'+pos[id].x+'" y="'+(pos[id].y+30)+'" text-anchor="middle" font-size="10" fill="currentColor">'+esc(id)+'</text>').join("")+
+      '</svg><p class="period">'+grupo.quantidade_contas+' contas · '+arestas.length+' conexões internas exibidas'+(grupo.contas.length>ids.length?' · prévia limitada a 18 contas':'')+'</p>';
+  }
+
   function comunidades(){
     const d = estado.dados;
     el("comNota").innerHTML = `Comunidades obtidas pelo <strong>algoritmo de Louvain</strong> (NetworkX, grafo não direcionado, peso = número de transferências, semente 42). Modularidade: <strong>${fmtNum(d.dashboard.modularidade_louvain,3)}</strong>. O resultado pode diferir das comunidades planejadas na planilha.`;
     el("comunidadesGrid").innerHTML = d.comunidades.map(g=>`
-      <div class="card" style="border-top:3px solid ${corCom(g.id)}"><div class="card-head"><div><h3>Comunidade ${g.id}</h3><p>${g.contas.join(" · ")}</p></div></div>
+      <div class="card" style="border-top:3px solid ${corCom(g.id)}"><div class="card-head"><div><h3>Comunidade ${g.id}</h3><p>${g.contas.join(" · ")}</p></div><button class="btn ghost sm" type="button" data-comunidade="${g.id}" data-grafo-com="${g.id}">Abrir comunidade</button></div>
         <div class="card-body"><dl class="kv" style="grid-template-columns:160px 1fr;font-size:12.5px">
           <dt>Contas</dt><dd>${g.quantidade_contas}</dd>
           <dt>Transações incidentes</dt><dd>${g.quantidade_transacoes_incidentes} (${g.quantidade_transacoes_internas} internas)</dd>
@@ -151,6 +186,7 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
     el("focoCom").innerHTML = `<option value="">Nenhuma</option>` + d.comunidades.map(c=>`<option value="${c.id}">Comunidade ${c.id}</option>`).join("");
     el("focoCom").value = d.comunidades.some(c=>String(c.id)===atual) ? atual : "";
     focoCom = el("focoCom").value;
+    previewComunidade(d.comunidades[0]?.id);
   }
 
   const descMatriz = {
@@ -165,7 +201,10 @@ export function criarRede({el, estado, ui, api, charts, fmtNum, fmtBRL, esc, pil
   async function matrizes(){
     if(!estado.matrizes){
       try{
-        const resposta = await api("/api/matrizes?dias=" + estado.periodo);
+        const params=new URLSearchParams({dias:String(estado.periodo)});
+        if(estado.filtroInicio)params.set("inicio",estado.filtroInicio);
+        if(estado.filtroFim)params.set("fim",estado.filtroFim);
+        const resposta = await api("/api/matrizes?"+params.toString());
         estado.matrizes = resposta.matrizes;
         estado.espectral = resposta.espectral;
       }catch(erro){ ui.toast(esc(erro.message), true); return; }

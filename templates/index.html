@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='animacoes.css') }}">
 </head>
 <body>
 <div class="loading" id="loading"></div>
@@ -67,6 +68,7 @@
       <div>
         <h2 id="pageTitle">Visão geral</h2>
         <div class="period">Período analisado: <span id="periodLabel">base completa</span> · <span id="baseLabel">base fictícia do projeto</span></div>
+        <div class="period" id="simulationLabel" aria-live="polite">Ambiente acadêmico · instituições fictícias</div>
       </div>
       <div class="spacer"></div>
       <div class="field">
@@ -76,6 +78,8 @@
           <option value="30">Últimos 30 dias</option>
           <option value="0" selected>Base completa</option>
         </select>
+        <label class="sr-only" for="periodStart">Data inicial</label><input id="periodStart" type="date" aria-label="Data inicial" title="Data inicial">
+        <label class="sr-only" for="periodEnd">Data final</label><input id="periodEnd" type="date" aria-label="Data final" title="Data final">
       </div>
       <button class="icon-btn" id="btnNotif" aria-label="Notificações">🔔<i class="badge-dot"></i></button>
       <div class="profile-chip"><div class="avatar" id="chipAvatar" style="width:26px;height:26px;font-size:10px">··</div><span id="chipCargo"></span></div>
@@ -125,10 +129,18 @@
               <option value="">Todos</option><option>Normal</option><option>Em análise</option><option>Alta relevância</option></select></div>
             <div class="field"><label for="txTipo">Tipo</label><select id="txTipo"></select></div>
             <div class="field"><label for="txMin">Valor mínimo (R$)</label><input type="number" id="txMin" placeholder="0" style="width:130px"></div>
+            <div class="field"><label for="txMax">Valor máximo (R$)</label><input type="number" id="txMax" min="0" step="0.01" placeholder="Sem limite" style="width:130px"></div>
+            <div class="field"><label for="txContaStatus">Status das contas</label><select id="txContaStatus"><option value="">Qualquer status</option><option>Normal</option><option>Em análise</option><option>Alta relevância</option></select></div>
+            <div class="field"><label for="txDataInicio">Data inicial</label><input type="date" id="txDataInicio"></div>
+            <div class="field"><label for="txDataFim">Data final</label><input type="date" id="txDataFim"></div>
+            <div class="field"><label for="txContaAberta">Conta aberta a partir de</label><input type="date" id="txContaAberta"></div>
+            <div class="field"><label for="txContaLado">Considerar conta</label><select id="txContaLado"><option value="ambas">Origem ou destino</option><option value="origem">Somente origem</option><option value="destino">Somente destino</option></select></div>
+            <div class="field"><label for="txRepasse">Cadeia de repasse</label><select id="txRepasse"><option value="">Todas</option><option value="sim">Somente conexões em cadeia</option></select></div>
+            <div class="field"><label for="txBanco">Instituição fictícia</label><select id="txBanco"><option value="">Todos os bancos</option></select></div>
             <div class="field"><label>&nbsp;</label><button class="btn ghost" id="txReset">Limpar filtros</button></div>
           </div>
           <div class="table-wrap"><table>
-            <thead><tr><th>ID</th><th>Data / hora</th><th>Origem</th><th>Destino</th><th class="num">Valor</th><th>Tipo</th><th>Status</th></tr></thead>
+            <thead><tr><th>ID</th><th>Data / hora</th><th>Origem</th><th>Banco origem</th><th>Destino</th><th>Banco destino</th><th class="num">Valor</th><th>Tipo</th><th>Status</th></tr></thead>
             <tbody id="txBody"></tbody>
           </table></div>
           <div class="pager" id="txPager"></div>
@@ -147,7 +159,7 @@
 
         <div class="tabpane" id="tab-grafo">
           <div class="filters" style="margin-bottom:10px">
-            <div class="field"><label for="corPor">Colorir nós por</label><select id="corPor"><option value="status">Status</option><option value="com">Comunidade (Louvain)</option></select></div>
+            <div class="field"><label for="corPor">Colorir nós por</label><select id="corPor"><option value="status">Status</option><option value="risco">Indicador de risco</option><option value="com">Comunidade (Louvain)</option><option value="papel">Tipo de titular</option></select></div>
             <div class="field"><label for="focoCom">Destacar comunidade</label><select id="focoCom"></select></div>
             <div class="field"><label for="paleta">Paleta de cores</label><select id="paleta"><option value="padrao">Padrão</option><option value="daltonismo">Acessível a daltonismo</option></select></div>
             <div class="field"><label for="buscaConta">Localizar conta</label><input id="buscaConta" type="search" placeholder="Ex.: C001"></div>
@@ -174,11 +186,30 @@
 
         <div class="tabpane" id="tab-padroes" style="display:none">
           <div class="grid g3" id="padroesGrid"></div>
+          <div class="card mt" id="animacaoRede">
+            <div class="card-head"><div><h3>Como uma movimentação acontece</h3><p>Animação explicativa: transação, cadeia de repasse e fluxo nos dois sentidos</p></div></div>
+            <div class="card-body">
+              <ul class="anim-tabs" id="animLista" role="tablist" aria-label="Exemplos de movimentação">
+                <li class="on"><button class="btn ghost sm" type="button" data-animar="transacao">Transação</button></li>
+                <li><button class="btn ghost sm" type="button" data-animar="repasse">Cadeia de repasse</button></li>
+                <li><button class="btn ghost sm" type="button" data-animar="ida-volta">Dois sentidos</button></li>
+              </ul>
+              <div id="animGrafo" class="anim-grafo" role="img" aria-label="Animação explicativa da movimentação entre contas"></div>
+              <div class="filters mt">
+                <button class="btn ghost sm" type="button" id="animInicio">Reiniciar</button>
+                <button class="btn ghost sm" type="button" id="animPlay" aria-pressed="false">▶ Reproduzir</button>
+                <button class="btn ghost sm" type="button" id="animProximo">Próxima etapa</button>
+                <span id="animPasso" class="period" aria-live="polite">Etapa 1</span>
+              </div>
+              <p class="note mt" id="animDescricao">Uma transação representa uma movimentação de uma conta de origem para uma conta de destino.</p>
+            </div>
+          </div>
           <div class="note mt">Os padrões são encontrados por regras simples no backend Python. Encontrar um padrão indica que a conta merece verificação, não que houve irregularidade.</div>
         </div>
 
         <div class="tabpane" id="tab-comunidades" style="display:none">
           <div class="note" id="comNota"></div>
+          <div class="card mt"><div class="card-head"><div><h3>Visualização da comunidade selecionada</h3><p>Selecione uma comunidade para destacar seus nós e conexões</p></div></div><div class="card-body"><div id="grafoCom" class="community-preview" role="img" aria-label="Visualização simplificada da comunidade"></div></div></div>
           <div class="grid g3 mt" id="comunidadesGrid"></div>
         </div>
 
@@ -214,6 +245,7 @@
             <div><h3>Contas com maior relevância estrutural</h3><p>Ranking por Score NEXO provisório</p></div>
           </div>
           <div class="card-body" style="padding-bottom:6px">
+            <div class="grid g2 mb" id="contasResumo"></div>
             <div class="filters">
               <div class="field" style="min-width:200px"><label>Score mínimo: <b id="scoreOut">0</b></label><input type="range" id="fScore" min="0" max="100" value="0"></div>
               <div class="field" style="min-width:180px"><label>Degree mínimo: <b id="degOut">0</b></label><input type="range" id="fDeg" min="0" max="14" value="0"></div>
@@ -291,6 +323,10 @@
         <div class="card mt">
           <div class="card-head"><div><h3>Contas para priorização de verificação</h3><p>Pontos explicáveis, evidências e nível configurado</p></div></div>
           <div class="table-wrap"><table><thead><tr><th>Conta</th><th>Pontos</th><th>Nível</th><th>Regras acionadas</th><th>Evidências</th></tr></thead><tbody id="riscoBody"></tbody></table></div>
+        </div>
+        <div class="card mt">
+          <div class="card-head"><div><h3>Acompanhamento das verificações</h3><p>Situação registrada por usuários autorizados; todos os perfis podem consultar</p></div></div>
+          <div class="table-wrap"><table><thead><tr><th>Conta</th><th>Situação</th><th>Atualizado por</th><th>Última atualização</th></tr></thead><tbody id="casosBody"></tbody></table></div>
         </div>
         <div class="card mt">
           <div class="card-head"><div><h3>Regras disponíveis</h3><p>Critérios transparentes usados na priorização</p></div></div>

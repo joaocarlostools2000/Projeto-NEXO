@@ -10,13 +10,31 @@ export function criarTransacoes(ui) {
   function filtrar(){
     const busca = el("txSearch").value.trim().toUpperCase();
     const conta = el("txConta").value, status = el("txStatus").value;
-    const tipo = el("txTipo").value, min = parseFloat(el("txMin").value) || 0;
+    const tipo = el("txTipo").value, min = el("txMin").value === "" ? 0 : Number(el("txMin").value);
+    const max = el("txMax").value === "" ? Infinity : Number(el("txMax").value);
+    const contaStatus = el("txContaStatus").value;
+    const inicio = el("txDataInicio").value, fim = el("txDataFim").value;
+    const abertura = el("txContaAberta").value, lado = el("txContaLado").value;
+    const repasse = el("txRepasse").value, banco = el("txBanco").value;
+    const instituicoes = estado.dados.bancario?.instituicoes || {};
+    const paresRepasse = new Set((estado.dados.padroes || [])
+      .filter(p=>p.tipo==="Cadeia de repasse")
+      .flatMap(p=>(p.exemplo||[]).slice(1).map((id,i)=>(p.exemplo[i]+">"+id))));
+    const aberturaOk = t => {
+      const a=estado.porId[t.de]?.data_abertura||"", b=estado.porId[t.para]?.data_abertura||"";
+      return !abertura || (lado==="origem" ? a>=abertura : lado==="destino" ? b>=abertura : [a,b].some(d=>d&&d>=abertura));
+    };
     return estado.dados.transacoes.filter(t =>
       (!busca || t.id.includes(busca) || t.de.includes(busca) || t.para.includes(busca)) &&
       (!conta || t.de===conta || t.para===conta) &&
       (!status || t.status===status) &&
       (!tipo || t.tipo===tipo) &&
-      t.valor >= min
+      (!contaStatus || estado.porId[t.de]?.status===contaStatus || estado.porId[t.para]?.status===contaStatus) &&
+      (!inicio || t.data>=inicio) && (!fim || t.data<=fim) &&
+      aberturaOk(t) &&
+      (!repasse || paresRepasse.has(t.de+">"+t.para)) &&
+      (!banco || instituicoes[t.de]===banco || instituicoes[t.para]===banco) &&
+      t.valor >= min && t.valor <= max
     ).sort((a,b)=> (b.data+b.hora).localeCompare(a.data+a.hora));
   }
 
@@ -29,9 +47,9 @@ export function criarTransacoes(ui) {
     el("txBody").innerHTML = fatia.length ? fatia.map(t=>`
       <tr class="clickable" data-tx="${t.id}">
         <td class="mono-id">${t.id} ${t.simulada?'<span class="chip sim">simulada</span>':""}</td><td>${fmtData(t.data)} ${t.hora}</td>
-        <td>${t.de}</td><td>${t.para}</td><td class="num">${fmtBRL(t.valor)}</td>
+        <td>${t.de}</td><td>${esc(estado.dados.bancario?.instituicoes?.[t.de] || "—")}</td><td>${t.para}</td><td>${esc(estado.dados.bancario?.instituicoes?.[t.para] || "—")}</td><td class="num">${fmtBRL(t.valor)}</td>
         <td>${esc(t.tipo)}</td><td>${pill(t.status)}</td></tr>`).join("")
-      : `<tr><td colspan="7" class="empty">Nenhuma transação atende a esses filtros. Ajuste a busca ou limpe os filtros.</td></tr>`;
+      : `<tr><td colspan="9" class="empty">Nenhuma transação atende a esses filtros. Ajuste a busca ou limpe os filtros.</td></tr>`;
 
     const btn = (rot,p,ativo,desab)=>`<button ${desab?"disabled":""} data-pg="${p}" class="${ativo?"active":""}">${rot}</button>`;
     let pg = `<span style="font-size:12px;color:var(--ink-3);margin-right:auto">${lista.length} transações no período</span>`;
@@ -50,8 +68,8 @@ export function criarTransacoes(ui) {
     ui.modal(`Transação ${t.id}`, `
       <dl class="kv">
         <dt>Identificador</dt><dd>${t.id} ${t.simulada?'<span class="chip sim">simulada</span>':""}</dd>
-        <dt>Conta de origem</dt><dd><a href="#" data-conta="${t.de}" class="mono-id">${t.de}</a> · ${esc(estado.porId[t.de].titular)} · score ${fmtNum(estado.porId[t.de].score,1)}</dd>
-        <dt>Conta de destino</dt><dd><a href="#" data-conta="${t.para}" class="mono-id">${t.para}</a> · ${esc(estado.porId[t.para].titular)} · score ${fmtNum(estado.porId[t.para].score,1)}</dd>
+        <dt>Conta de origem</dt><dd><a href="#" data-conta="${t.de}" class="mono-id">${t.de}</a> · ${esc(estado.porId[t.de].titular)} · ${esc(estado.dados.bancario?.instituicoes?.[t.de] || "Banco não atribuído")} · score ${fmtNum(estado.porId[t.de].score,1)}</dd>
+        <dt>Conta de destino</dt><dd><a href="#" data-conta="${t.para}" class="mono-id">${t.para}</a> · ${esc(estado.porId[t.para].titular)} · ${esc(estado.dados.bancario?.instituicoes?.[t.para] || "Banco não atribuído")} · score ${fmtNum(estado.porId[t.para].score,1)}</dd>
         <dt>Valor</dt><dd>${fmtBRL(t.valor)}</dd>
         <dt>Data</dt><dd>${fmtData(t.data)}</dd>
         <dt>Hora</dt><dd>${t.hora}</dd>
@@ -71,13 +89,18 @@ export function criarTransacoes(ui) {
     el("txConta").innerHTML = `<option value="">Todas</option>` + estado.dados.contas.map(c=>c.id).sort().map(c=>`<option>${c}</option>`).join("");
     const tipos = [...new Set(estado.dados.transacoes.map(t=>t.tipo))].sort();
     el("txTipo").innerHTML = `<option value="">Todos</option>` + tipos.map(t=>`<option>${esc(t)}</option>`).join("");
+    const bancos=[...new Set(Object.values(estado.dados.bancario?.instituicoes||{}))].sort();
+    const bancoSel=el("txBanco").value;
+    el("txBanco").innerHTML='<option value="">Todos os bancos</option>'+bancos.map(b=>`<option>${esc(b)}</option>`).join("");
     el("txConta").value = contaSel; el("txTipo").value = tipos.includes(tipoSel) ? tipoSel : "";
+    el("txBanco").value = bancos.includes(bancoSel) ? bancoSel : "";
     if(!ligado){
       ligado = true;
-      ["txSearch","txConta","txStatus","txTipo","txMin"].forEach(id =>
+      ["txSearch","txConta","txStatus","txTipo","txMin","txMax","txContaStatus","txDataInicio","txDataFim","txContaAberta","txContaLado","txRepasse","txBanco"].forEach(id =>
         el(id).addEventListener("input", ()=>{ pagina=1; render(); }));
       el("txReset").addEventListener("click", ()=>{
-        ["txSearch","txMin","txConta","txStatus","txTipo"].forEach(id=>el(id).value="");
+        ["txSearch","txMin","txMax","txConta","txStatus","txTipo","txContaStatus","txDataInicio","txDataFim","txContaAberta","txRepasse","txBanco"].forEach(id=>el(id).value="");
+        el("txContaLado").value="ambas";
         pagina=1; render();
       });
       el("txPager").addEventListener("click", e=>{

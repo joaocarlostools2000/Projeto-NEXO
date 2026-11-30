@@ -1,5 +1,5 @@
 /* NEXO — módulo de detalhe e histórico de uma conta. */
-export function criarDetalheConta({estado, charts, fmtData, fmtBRL, fmtNum, esc, pill, request, ui}) {
+export function criarDetalheConta({estado, charts, fmtData, fmtBRL, fmtNum, esc, pill, request, ui, pode}) {
 
   const nomes = {degree:"Degree", betweenness:"Betweenness", closeness:"Closeness", flow:"Flow", imbalance:"Imbalance"};
   const api = {atual:null, render};
@@ -9,6 +9,9 @@ export function criarDetalheConta({estado, charts, fmtData, fmtBRL, fmtNum, esc,
       const r=await request("/api/casos/"+encodeURIComponent(id));
       card.hidden=false;
       el("invSituacao").value=r.caso?.situacao||"pendente";
+      const podeEditar=!!pode?.("gerenciar_casos");
+      el("formInvest").hidden=!podeEditar;
+      el("invSomenteLeitura").hidden=podeEditar;
       el("invHistorico").innerHTML=r.historico.map(h=>'<li><strong>'+esc(h.situacao)+'</strong> · '+esc(h.usuario)+' · '+fmtDataHora(h.criado_em)+'<p>'+esc(h.comentario)+'</p></li>').join("")||"<li>Nenhum registro de investigação para esta conta.</li>";
       el("formInvest").onsubmit=async e=>{
         e.preventDefault();
@@ -95,6 +98,7 @@ export function criarDetalheConta({estado, charts, fmtData, fmtBRL, fmtNum, esc,
             <div class="field" style="grid-column:1/-1"><label for="invComentario">Comentário (mínimo 5 caracteres)</label><textarea id="invComentario" rows="3" required></textarea></div>
             <button class="btn" type="submit" id="invSalvar">Salvar registro</button>
           </form>
+          <p id="invSomenteLeitura" hidden class="note">Seu perfil pode consultar o histórico, mas não alterar o andamento da verificação.</p>
           <ul class="historico-inv" id="invHistorico"></ul>
         </div>
       </div>

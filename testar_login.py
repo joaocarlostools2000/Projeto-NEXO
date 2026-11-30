@@ -102,6 +102,11 @@ assert dup.status_code == 400 and "Já existe" in dup.get_json()["erro"]
 
 # ---- 3. permissões do Visualizador
 assert c.get("/api/resultados").status_code == 200
+assert c.get("/api/risco").status_code == 200
+assert c.get("/api/casos").status_code == 200
+assert c.get("/api/casos/C001").status_code == 200
+assert c.post("/api/casos/C001", headers=H, json={"situacao":"em_verificacao","comentario":"Teste de permissão"}).status_code == 403
+assert c.post("/api/casos/C001", headers=H, json={"situacao":"em_verificacao","comentario":"Teste de permissão"}).status_code == 403
 assert c.get("/api/exportar").status_code == 403
 assert c.post("/api/transacoes", headers=H, json={}).status_code == 403
 assert c.get("/api/usuarios").status_code == 403

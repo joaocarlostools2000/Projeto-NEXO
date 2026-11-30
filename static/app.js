@@ -45,7 +45,10 @@ const api = criarApi({
 const {pode, carregarUsuario} = criarSessao({api, estado, el});
 
 async function carregar(){
-  const dados = await api(`/api/resultados?dias=${estado.periodo}`);
+  const params = new URLSearchParams({dias:String(estado.periodo)});
+  if(estado.filtroInicio) params.set("inicio", estado.filtroInicio);
+  if(estado.filtroFim) params.set("fim", estado.filtroFim);
+  const dados = await api(`/api/resultados?${params.toString()}`);
   estado.dados = dados;
   estado.matrizes = null;
   estado.espectral = dados.espectral;
@@ -55,6 +58,9 @@ async function carregar(){
   classificarDados(estado);
   el("sysStatus").textContent = `Backend Python conectado · ${dados.simulacao.transacoes_simuladas} simulada(s)`;
   el("baseLabel").textContent = `referência ${fmtData(dados.simulacao.data_referencia)} · ${dados.dashboard.total_contas} contas`;
+  const bancos=[...new Set(Object.values(dados.bancario?.instituicoes||{}))].sort();
+  const atualizado=dados.simulacao.atualizado_em ? new Date(dados.simulacao.atualizado_em).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}) : "horário indisponível";
+  el("simulationLabel").textContent = `Atualizado em ${atualizado} · Instituições fictícias: ${bancos.join(", ")||"não atribuídas"}`;
   renderTudo();
 }
 
@@ -88,7 +94,7 @@ const contas = criarContas();
 /* ---------------------------------------------------------
    8. DETALHE DA CONTA
    --------------------------------------------------------- */
-const detalheConta = criarDetalheConta({estado, charts, fmtData, fmtBRL, fmtNum, esc, pill, request: api, ui});
+const detalheConta = criarDetalheConta({estado, charts, fmtData, fmtBRL, fmtNum, esc, pill, request: api, ui, pode});
 
 /* ---------------------------------------------------------
    9. SIMULADOR
@@ -173,11 +179,18 @@ async function init(){
   });
   window.addEventListener("popstate", rotaAtual);
 
+  const atualizarRotuloPeriodo=()=>{ el("periodLabel").textContent=(estado.filtroInicio||estado.filtroFim)?`${estado.filtroInicio?fmtData(estado.filtroInicio):"início"} até ${estado.filtroFim?fmtData(estado.filtroFim):"hoje"}`:(estado.periodo?`últimos ${estado.periodo} dias`:"base completa"); };
   el("periodSelect").addEventListener("change", async e=>{
-    estado.periodo = +e.target.value;
-    el("periodLabel").textContent = estado.periodo ? `últimos ${estado.periodo} dias` : "base completa";
-    try{ await carregar(); } catch(err){ ui.toast(esc(err.message), true); }
+    estado.periodo=+e.target.value; estado.filtroInicio=estado.filtroFim="";
+    el("periodStart").value=el("periodEnd").value=""; atualizarRotuloPeriodo();
+    try{await carregar();}catch(err){ui.toast(esc(err.message),true);}
   });
+  ["periodStart","periodEnd"].forEach(id=>el(id).addEventListener("change",async()=>{
+    estado.filtroInicio=el("periodStart").value; estado.filtroFim=el("periodEnd").value;
+    if(estado.filtroInicio&&estado.filtroFim&&estado.filtroInicio>estado.filtroFim){ui.toast("A data inicial não pode ser posterior à data final.",true);return;}
+    estado.periodo=0;el("periodSelect").value="0";atualizarRotuloPeriodo();
+    try{await carregar();}catch(err){ui.toast(esc(err.message),true);}
+  }));
 
   el("btnNotif").addEventListener("click", ()=>{
     const alerta = estado.dados.contas.filter(c=>c.status==="Alta relevância"||c.status==="Em análise").slice(0,5);

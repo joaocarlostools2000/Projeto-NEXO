@@ -4,6 +4,7 @@ import {criarCenarios} from "./js/cenarios.js";
 import {criarImportacao} from "./js/importacao.js";
 import {criarConfiguracoesExtra} from "./js/configuracoes-extra.js";
 import {criarSegurancaConta} from "./js/seguranca-conta.js";
+import {criarAnimacaoRede} from "./js/rede-animacao.js";
 
 /* NEXO — módulos complementares de risco, cenários e importação. */
 (function(){
@@ -16,6 +17,8 @@ const fmtHora=v=>v?new Date(v).toLocaleString("pt-BR",{dateStyle:"short",timeSty
 
 const risco = criarRisco({el:$, api, esc, pode:N.pode, ui:N.ui, estado:N.estado, irPara:N.irPara});
 risco.init();
+const animacaoRede = criarAnimacaoRede();
+animacaoRede.init();
 
 const cenarios = criarCenarios({el:$, api, esc, pode:N.pode, ui:N.ui, fmtHora, fmtBRL:N.fmtBRL, carregar:N.carregar});
 cenarios.init();
